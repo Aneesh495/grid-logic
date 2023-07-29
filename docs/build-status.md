@@ -1,0 +1,15 @@
+# Public Build Status
+
+| Component | Status | Notes |
+| --- | --- | --- |
+| Workspace Bootstrap | Complete | Cargo workspace and Makefile targets configured |
+| Core Kernel (`gl-core`) | Pending | Coordinate contract, rule graph, variant plugins |
+| Exact Solvers (`gl-solver`) | Pending | Trail, DLX, CDCL SAT, CP search, certificates |
+| Human Tutor (`gl-tutor`) | Pending | Replayable local deduction tiers |
+| Independent Verifier (`gl-verifier`) | Pending | Direct checker, tiny oracle, proof replay |
+| Generator (`gl-generator`) | Pending | Seeded generation and difficulty calibration |
+| OCR Importer (`gl-ocr`) | Pending | Grid detector and editable confidence classifier |
+| CLI & Server (`gl-cli`, `gl-server`) | Pending | Command interface and local web API |
+| Interactive Lab (`web/`) | Pending | Accessible browser UI |
+| Acceptance & Verification Gates | Pending | Cross-check, corpus, negative controls, benchmarks |
+| GitHub Release | Pending | Draft, verify, publish |

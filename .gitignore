@@ -1,0 +1,9 @@
+/target/
+/web/node_modules/
+/web/dist/
+/evidence/tmp/
+*.swp
+*.swo
+.DS_Store
+.local/
+*.bak
