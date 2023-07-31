@@ -3,6 +3,9 @@ CARGO ?= cargo
 NPM ?= npm
 DOT ?= dot
 BIN := target/release/grid-logic
+ifdef SSL_CERT_FILE
+export CARGO_HTTP_CAINFO := $(SSL_CERT_FILE)
+endif
 
 .PHONY: bootstrap doctor build test demo bench acceptance verify docs release solve count generate verify-proof check-prose
 

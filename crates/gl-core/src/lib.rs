@@ -1,0 +1,41 @@
+//! `gl-core`: Canonical coordinate contract, typed rule graph, static validation,
+//! deterministic PRNG, resource budgets, and certificate types for Grid Logic.
+
+pub mod bitset;
+pub mod budget;
+pub mod canonical;
+pub mod certificate;
+pub mod codec;
+pub mod coords;
+pub mod error;
+pub mod plugin;
+pub mod rng;
+pub mod rule_graph;
+pub mod spec;
+pub mod validator;
+
+pub use bitset::CandidateSet;
+pub use budget::{BudgetGuard, CancellationToken, SolverBudget, TerminationReason};
+pub use canonical::{apply_d4_transform, canonical_puzzle_digest, canonicalize_puzzle, relabel_symbols_canonical};
+pub use certificate::{
+    CheckpointLabel, CountCertificate, ExistenceCertificate, ProofCoverage, ProofTrace,
+    SolveStats, SolveStatus, SolverBackend, TraceCheckpoint, TypedCertificate,
+    UniquenessCertificate, UnresolvedReport, UnsatisfiabilityCertificate,
+};
+pub use codec::{
+    format_compact_grid, format_sdk_document, parse_compact_grid, parse_sdk_document,
+    read_verified_json, write_atomic_json, IntegrityEnvelope,
+};
+pub use coords::{
+    is_region_connected, CellCoord, ConnectivityPolicy, D4Transform, GridDims, ProfileConfig,
+    ProfileTier, RegionLayout, SymmetryKind, EXTENDED_MAX_SIZE, STANDARD_MAX_SIZE,
+};
+pub use error::{CoreError, CoreResult, ValidationCode, ValidationDiagnostic, ValidationReport};
+pub use plugin::{FormulationSupport, PluginMetadata, PluginRegistry, VariantPlugin};
+pub use rng::DeterministicRng;
+pub use rule_graph::{ArithmeticConstraint, CellMembership, House, HouseKind, InequalityEdge, RuleGraph};
+pub use spec::{
+    hex_encode, ArrowConstraint, KillerCage, PuzzleOrigin, PuzzleSpec, Thermometer, VariantSet,
+    SCHEMA_VERSION,
+};
+pub use validator::validate_puzzle_spec;

@@ -3,7 +3,7 @@
 | Component | Status | Notes |
 | --- | --- | --- |
 | Workspace Bootstrap | Complete | Cargo workspace and Makefile targets configured |
-| Core Kernel (`gl-core`) | Pending | Coordinate contract, rule graph, variant plugins |
+| Core Kernel (`gl-core`) | Complete | Coordinate contract, rule graph, variant plugins, validator, canonicalizer, codecs |
 | Exact Solvers (`gl-solver`) | Pending | Trail, DLX, CDCL SAT, CP search, certificates |
 | Human Tutor (`gl-tutor`) | Pending | Replayable local deduction tiers |
 | Independent Verifier (`gl-verifier`) | Pending | Direct checker, tiny oracle, proof replay |

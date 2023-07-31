@@ -2,14 +2,6 @@
 resolver = "2"
 members = [
     "crates/gl-core",
-    "crates/gl-solver",
-    "crates/gl-tutor",
-    "crates/gl-verifier",
-    "crates/gl-generator",
-    "crates/gl-ocr",
-    "crates/gl-server",
-    "crates/gl-cli",
-    "crates/gl-acceptance",
 ]
 
 [workspace.package]

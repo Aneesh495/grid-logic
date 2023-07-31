@@ -1,0 +1,164 @@
+use gl_core::*;
+
+#[test]
+fn rectangular_block_layouts_and_region_mapping() {
+    let dims_6 = GridDims::rectangular(2, 3);
+    assert_eq!(dims_6.size, 6);
+    assert_eq!(dims_6.cell_count(), 36);
+    assert_eq!(dims_6.region_of(0, 0), Some(0));
+    assert_eq!(dims_6.region_of(1, 2), Some(0));
+    assert_eq!(dims_6.region_of(0, 3), Some(1));
+    assert_eq!(dims_6.region_of(2, 0), Some(2));
+    assert_eq!(dims_6.region_of(5, 5), Some(5));
+
+    let dims_25 = GridDims::rectangular(5, 5);
+    let mut spec = PuzzleSpec::new_classic(dims_25);
+    spec.ensure_id();
+    assert!(validate_puzzle_spec(&spec).valid);
+}
+
+#[test]
+fn higher_size_profile_enforced() {
+    let dims_36 = GridDims::rectangular(6, 6);
+    let spec_std = PuzzleSpec::new_classic(dims_36.clone());
+    let rep_std = validate_puzzle_spec(&spec_std);
+    assert!(!rep_std.valid);
+    assert!(rep_std
+        .diagnostics
+        .iter()
+        .any(|d| d.code == ValidationCode::ProfileLimitExceeded));
+
+    let mut spec_ext = PuzzleSpec::new_classic(dims_36);
+    spec_ext.profile = ProfileConfig::extended();
+    let rep_ext = validate_puzzle_spec(&spec_ext);
+    assert!(rep_ext.valid);
+}
+
+#[test]
+fn static_validator_rejects_invalid_variants_and_constraints() {
+    // 1. Disconnected jigsaw under Orthogonal4
+    let mut regions = vec![
+        0, 0, 0, 1,
+        0, 1, 1, 1,
+        2, 2, 2, 3,
+        2, 3, 3, 3,
+    ];
+    // Swap two cells to disconnect region 0 and 3
+    regions.swap(2, 14);
+    let mut spec = PuzzleSpec::new_classic(GridDims {
+        size: 4,
+        layout: RegionLayout::jigsaw(regions.clone(), ConnectivityPolicy::Orthogonal4),
+    });
+    spec.variants.classic = false;
+    spec.variants.jigsaw = true;
+    let rep = validate_puzzle_spec(&spec);
+    assert!(!rep.valid);
+    assert!(rep
+        .diagnostics
+        .iter()
+        .any(|d| d.code == ValidationCode::JigsawDisconnected));
+
+    // Same regions allowed under Unconstrained policy
+    spec.dims.layout = RegionLayout::jigsaw(regions, ConnectivityPolicy::Unconstrained);
+    assert!(validate_puzzle_spec(&spec).valid);
+
+    // 2. Killer impossible sum
+    let mut kspec = PuzzleSpec::new_classic(GridDims::classic_9x9());
+    kspec.variants.killer = true;
+    kspec.killer_cages.push(KillerCage {
+        id: "K1".into(),
+        cells: vec![0, 1],
+        target: 20, // max distinct 2-cell in 9x9 is 8+9=17
+        distinct: true,
+    });
+    let krep = validate_puzzle_spec(&kspec);
+    assert!(!krep.valid);
+    assert!(krep
+        .diagnostics
+        .iter()
+        .any(|d| d.code == ValidationCode::KillerImpossibleSum));
+
+    // 3. Thermometer longer than grid size
+    let mut tspec = PuzzleSpec::new_classic(GridDims::rectangular(2, 2));
+    tspec.variants.thermometer = true;
+    tspec.thermometers.push(Thermometer {
+        id: "T1".into(),
+        cells: vec![0, 1, 2, 3, 7],
+    });
+    let trep = validate_puzzle_spec(&tspec);
+    assert!(!trep.valid);
+    assert!(trep
+        .diagnostics
+        .iter()
+        .any(|d| d.code == ValidationCode::ThermometerExceedsAlphabet));
+
+    // 4. Incompatible classic + jigsaw flag
+    let mut cspec = PuzzleSpec::new_classic(GridDims::rectangular(2, 2));
+    cspec.variants.jigsaw = true;
+    let crep = validate_puzzle_spec(&cspec);
+    assert!(!crep.valid);
+    assert!(crep
+        .diagnostics
+        .iter()
+        .any(|d| d.code == ValidationCode::IncompatibleVariantCombination));
+}
+
+#[test]
+fn candidate_bitset_supports_up_to_64_and_over_64() {
+    let mut cs36 = CandidateSet::full(36);
+    assert_eq!(cs36.len(), 36);
+    assert!(cs36.contains(1));
+    assert!(cs36.contains(36));
+    assert!(!cs36.contains(37));
+    cs36.remove(18);
+    assert_eq!(cs36.len(), 35);
+    assert!(!cs36.contains(18));
+
+    let mut cs100 = CandidateSet::full(100);
+    assert_eq!(cs100.len(), 100);
+    assert!(cs100.contains(65));
+    assert!(cs100.contains(100));
+    cs100.remove(77);
+    assert_eq!(cs100.len(), 99);
+    assert_eq!(cs100.last(), Some(100));
+}
+
+#[test]
+fn sdk_roundtrip_and_atomic_envelope() {
+    let mut spec = PuzzleSpec::new_classic(GridDims::rectangular(2, 3));
+    spec.variants.diagonal = true;
+    spec.variants.anti_knight = true;
+    spec.variants.killer = true;
+    spec.givens[0] = 1;
+    spec.givens[7] = 6;
+    spec.killer_cages.push(KillerCage {
+        id: "C1".into(),
+        cells: vec![0, 1],
+        target: 4,
+        distinct: true,
+    });
+    spec.ensure_id();
+    assert!(validate_puzzle_spec(&spec).valid);
+
+    let sdk = format_sdk_document(&spec);
+    let parsed = parse_sdk_document(&sdk).unwrap();
+    assert_eq!(parsed.dims, spec.dims);
+    assert_eq!(parsed.variants, spec.variants);
+    assert_eq!(parsed.givens, spec.givens);
+    assert_eq!(parsed.killer_cages, spec.killer_cages);
+
+    let tmp_dir = std::env::temp_dir().join("grid_logic_core_test");
+    let path = tmp_dir.join("spec.json");
+    write_atomic_json(&path, &spec).unwrap();
+    let loaded: PuzzleSpec = read_verified_json(&path).unwrap();
+    assert_eq!(loaded, spec);
+    let _ = std::fs::remove_dir_all(&tmp_dir);
+}
+
+#[test]
+fn canonicalization_preserves_equivalence() {
+    let s = "53..7....6..195....98....6.8...6...34..8.3..17...2...6.6....28....419..5....8..79";
+    let p1 = parse_compact_grid(s, GridDims::classic_9x9()).unwrap();
+    let p2 = apply_d4_transform(&p1, D4Transform::Rotate90);
+    assert_eq!(canonical_puzzle_digest(&p1), canonical_puzzle_digest(&p2));
+}
