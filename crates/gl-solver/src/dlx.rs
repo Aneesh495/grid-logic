@@ -401,14 +401,17 @@ impl DlxSolver {
         );
 
         let exhaustive = matches!(termination, TerminationReason::Completed);
-        if exhaustive && solutions.is_empty() {
+        if exhaustive {
             Self::push_checkpoint(
                 &mut trace,
                 0,
                 CheckpointLabel::BranchExhausted,
                 None,
                 None,
-                "all exact-cover branches exhausted with zero solutions",
+                &format!(
+                    "exact-cover search space exhausted ({} solution(s) found)",
+                    solutions.len()
+                ),
                 record_checkpoints,
             );
         }

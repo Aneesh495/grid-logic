@@ -267,14 +267,17 @@ pub fn solve_cp(
     };
 
     let exhaustive = matches!(termination, TerminationReason::Completed);
-    if exhaustive && solutions.is_empty() {
+    if exhaustive {
         push_cp(
             &mut trace,
             0,
             CheckpointLabel::BranchExhausted,
             None,
             None,
-            "all CP search branches exhausted with zero solutions",
+            &format!(
+                "CP search space exhausted ({} solution(s) found)",
+                solutions.len()
+            ),
             &state.state_digest(),
             config.record_checkpoints,
         );

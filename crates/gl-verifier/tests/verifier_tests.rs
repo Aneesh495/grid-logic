@@ -1,0 +1,147 @@
+use gl_core::*;
+use gl_solver::*;
+use gl_verifier::*;
+
+#[test]
+fn verifier_accepts_valid_certificates_and_matches_tiny_oracle() {
+    let s = "53..7....6..195....98....6.8...6...34..8.3..17...2...6.6....28....419..5....8..79";
+    let spec = parse_compact_grid(s, GridDims::classic_9x9()).unwrap();
+
+    let resp = SolverEngine::solve_and_prove_uniqueness(
+        &spec,
+        SolverStrategy::Dlx,
+        SolverBudget::default(),
+        CancellationToken::new(),
+    );
+    assert_eq!(resp.status, SolveStatus::Unique);
+    for cert in &resp.certificates {
+        let verdict = CertificateVerifier::verify(&spec, cert, 200_000);
+        assert!(verdict.accepted, "expected accepted: {:?}", verdict.errors);
+    }
+
+    let oracle = TinyOracleSolver::solve(&spec, 2, &[], 200_000).unwrap();
+    assert!(oracle.exhaustive);
+    assert_eq!(oracle.solutions.len(), 1);
+}
+
+#[test]
+fn semantic_negative_controls_reject_even_with_recomputed_hashes() {
+    // Puzzle with 2+ solutions (almost empty 4x4)
+    let mut ambig = PuzzleSpec::new_classic(GridDims::rectangular(2, 2));
+    ambig.givens[0] = 1;
+    ambig.givens[1] = 2;
+
+    let resp_ambig = SolverEngine::count_with_certificates(
+        &ambig,
+        2,
+        SolverStrategy::CpTrail,
+        SolverBudget::default(),
+        CancellationToken::new(),
+    );
+    assert_eq!(resp_ambig.status, SolveStatus::Multiple);
+    let count_cert = resp_ambig
+        .certificates
+        .iter()
+        .find_map(|c| match c {
+            TypedCertificate::Count(cc) => Some(cc.clone()),
+            _ => None,
+        })
+        .unwrap();
+    let sol1 = count_cert.witnesses[0].clone();
+
+    // 1. Mutated solution in ExistenceCertificate with recomputed cert_hash
+    let mut bad_sol = sol1.clone();
+    bad_sol.swap(2, 3);
+    let forged_exist = ExistenceCertificate::new(
+        ambig.content_hash(),
+        SolverBackend::External,
+        bad_sol,
+        SolveStats::default(),
+    );
+    let v1 = CertificateVerifier::verify(&ambig, &TypedCertificate::Existence(forged_exist), 50_000);
+    assert!(!v1.accepted);
+
+    // 2. Tampered UniquenessCertificate claiming uniqueness for an ambiguous puzzle (missed alternative),
+    // with valid trace_hash and cert_hash
+    let mut forged_trace = ProofTrace {
+        schema_version: SCHEMA_VERSION.into(),
+        puzzle_hash: ambig.content_hash(),
+        backend: SolverBackend::External,
+        blocked_solutions: vec![sol1.clone()],
+        checkpoints: vec![TraceCheckpoint {
+            step_id: 1,
+            depth: 0,
+            label: CheckpointLabel::BranchExhausted,
+            cell: None,
+            value: None,
+            detail: "forged exhaustion".into(),
+            state_digest: "deadbeef".into(),
+        }],
+        coverage: ProofCoverage {
+            total_checkpoints: 1,
+            branch_points: 0,
+            conflict_points: 0,
+            exhausted_branches: 1,
+            max_depth: 0,
+            truncated: false,
+        },
+        trace_hash: String::new(),
+    };
+    forged_trace.seal();
+
+    let mut forged_unique = UniquenessCertificate {
+        schema_version: SCHEMA_VERSION.into(),
+        puzzle_hash: ambig.content_hash(),
+        backend: SolverBackend::External,
+        solution: sol1.clone(),
+        blocked_search_trace: forged_trace.clone(),
+        stats: SolveStats::default(),
+        cert_hash: String::new(),
+    };
+    forged_unique.cert_hash = forged_unique.compute_hash();
+    let v2 = CertificateVerifier::verify(
+        &ambig,
+        &TypedCertificate::Uniqueness(forged_unique),
+        50_000,
+    );
+    assert!(!v2.accepted);
+    assert!(v2.reason.contains("alternative solution"));
+
+    // 3. Forged UnsatisfiabilityCertificate on solvable puzzle with recomputed hashes
+    let mut forged_unsat = UnsatisfiabilityCertificate {
+        schema_version: SCHEMA_VERSION.into(),
+        puzzle_hash: ambig.content_hash(),
+        backend: SolverBackend::External,
+        unsat_trace: forged_trace,
+        stats: SolveStats::default(),
+        cert_hash: String::new(),
+    };
+    forged_unsat.cert_hash = forged_unsat.compute_hash();
+    let v3 = CertificateVerifier::verify(&ambig, &TypedCertificate::Unsat(forged_unsat), 50_000);
+    assert!(!v3.accepted);
+    assert!(v3.reason.contains("unsat claim falsified"));
+
+    // 4. External JSON certificate validation and puzzle mismatch check
+    let unique_9x9 = parse_compact_grid(
+        "53..7....6..195....98....6.8...6...34..8.3..17...2...6.6....28....419..5....8..79",
+        GridDims::classic_9x9(),
+    )
+    .unwrap();
+    let valid_ext = ExistenceCertificate::new(
+        ambig.content_hash(),
+        SolverBackend::External,
+        sol1.clone(),
+        SolveStats::default(),
+    );
+    let ext_json = serde_json::to_string(&TypedCertificate::Existence(valid_ext)).unwrap();
+    assert!(CertificateVerifier::verify_external_json(&ambig, &ext_json, 50_000).accepted);
+    assert!(!CertificateVerifier::verify_external_json(&unique_9x9, &ext_json, 50_000).accepted);
+
+    // 5. False elimination detection
+    let true_val = sol1[2];
+    let ok_elim = CertificateVerifier::verify_elimination_soundness(&ambig, 2, 1, 50_000).unwrap();
+    assert!(ok_elim); // cell 2 cannot be 1 because cell 0 is 1 in same row
+    let false_elim =
+        CertificateVerifier::verify_elimination_soundness(&ambig, 2, true_val, 50_000).unwrap();
+    assert!(!false_elim);
+}
