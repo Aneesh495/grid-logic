@@ -1,0 +1,11 @@
+[package]
+name = "gl-solver"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+
+[dependencies]
+gl-core = { path = "../gl-core" }
+serde.workspace = true
+serde_json.workspace = true
+sha2.workspace = true
