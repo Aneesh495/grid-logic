@@ -4,6 +4,7 @@ members = [
     "crates/gl-core",
     "crates/gl-solver",
     "crates/gl-verifier",
+    "crates/gl-tutor",
 ]
 
 [workspace.package]

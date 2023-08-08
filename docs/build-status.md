@@ -5,7 +5,7 @@
 | Workspace Bootstrap | Complete | Cargo workspace and Makefile targets configured |
 | Core Kernel (`gl-core`) | Complete | Coordinate contract, rule graph, variant plugins, validator, canonicalizer, codecs |
 | Exact Solvers (`gl-solver`) | Complete | Reversible trail, propagators, DLX with equivalence check, CDCL SAT, CP heuristics, typed certificates |
-| Human Tutor (`gl-tutor`) | Pending | Replayable local deduction tiers |
+| Human Tutor (`gl-tutor`) | Complete | Singles, locked, subsets, fish, wings, coloring/chains, killer/thermo/arrow/anti-knight, bifurcation |
 | Independent Verifier (`gl-verifier`) | Complete | Direct rule checker, independent tiny oracle, certificate and trace verifier |
 | Generator (`gl-generator`) | Pending | Seeded generation and difficulty calibration |
 | OCR Importer (`gl-ocr`) | Pending | Grid detector and editable confidence classifier |

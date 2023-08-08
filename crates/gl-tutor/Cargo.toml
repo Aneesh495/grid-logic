@@ -1,0 +1,14 @@
+[package]
+name = "gl-tutor"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+
+[dependencies]
+gl-core = { path = "../gl-core" }
+serde.workspace = true
+serde_json.workspace = true
+
+[dev-dependencies]
+gl-solver = { path = "../gl-solver" }
+gl-verifier = { path = "../gl-verifier" }
