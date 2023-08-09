@@ -1,0 +1,14 @@
+[package]
+name = "gl-generator"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+
+[dependencies]
+gl-core = { path = "../gl-core" }
+gl-solver = { path = "../gl-solver" }
+gl-tutor = { path = "../gl-tutor" }
+gl-verifier = { path = "../gl-verifier" }
+serde.workspace = true
+serde_json.workspace = true
+sha2.workspace = true

@@ -7,7 +7,7 @@
 | Exact Solvers (`gl-solver`) | Complete | Reversible trail, propagators, DLX with equivalence check, CDCL SAT, CP heuristics, typed certificates |
 | Human Tutor (`gl-tutor`) | Complete | Singles, locked, subsets, fish, wings, coloring/chains, killer/thermo/arrow/anti-knight, bifurcation |
 | Independent Verifier (`gl-verifier`) | Complete | Direct rule checker, independent tiny oracle, certificate and trace verifier |
-| Generator (`gl-generator`) | Pending | Seeded generation and difficulty calibration |
+| Generator (`gl-generator`) | Complete | Seeded variant generation, symmetry carving, difficulty calibrator, corpus builder |
 | OCR Importer (`gl-ocr`) | Pending | Grid detector and editable confidence classifier |
 | CLI & Server (`gl-cli`, `gl-server`) | Pending | Command interface and local web API |
 | Interactive Lab (`web/`) | Pending | Accessible browser UI |
