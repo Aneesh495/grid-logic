@@ -8,7 +8,7 @@
 | Human Tutor (`gl-tutor`) | Complete | Singles, locked, subsets, fish, wings, coloring/chains, killer/thermo/arrow/anti-knight, bifurcation |
 | Independent Verifier (`gl-verifier`) | Complete | Direct rule checker, independent tiny oracle, certificate and trace verifier |
 | Generator (`gl-generator`) | Complete | Seeded variant generation, symmetry carving, difficulty calibrator, corpus builder |
-| OCR Importer (`gl-ocr`) | Pending | Grid detector and editable confidence classifier |
+| OCR Importer (`gl-ocr`) | Complete | PNG/PNM grid slicing, normalized template classifier, editable confidence |
 | CLI & Server (`gl-cli`, `gl-server`) | Pending | Command interface and local web API |
 | Interactive Lab (`web/`) | Pending | Accessible browser UI |
 | Acceptance & Verification Gates | Pending | Cross-check, corpus, negative controls, benchmarks |
