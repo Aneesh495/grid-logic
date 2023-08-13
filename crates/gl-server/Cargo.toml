@@ -1,0 +1,16 @@
+[package]
+name = "gl-server"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+
+[dependencies]
+gl-core = { path = "../gl-core" }
+gl-solver = { path = "../gl-solver" }
+gl-tutor = { path = "../gl-tutor" }
+gl-verifier = { path = "../gl-verifier" }
+gl-generator = { path = "../gl-generator" }
+gl-ocr = { path = "../gl-ocr" }
+serde.workspace = true
+serde_json.workspace = true
+tiny_http.workspace = true
