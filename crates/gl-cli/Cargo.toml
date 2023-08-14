@@ -1,0 +1,22 @@
+[package]
+name = "gl-cli"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+
+[[bin]]
+name = "grid-logic"
+path = "src/main.rs"
+
+[dependencies]
+clap.workspace = true
+gl-core = { path = "../gl-core" }
+gl-solver = { path = "../gl-solver" }
+gl-tutor = { path = "../gl-tutor" }
+gl-verifier = { path = "../gl-verifier" }
+gl-generator = { path = "../gl-generator" }
+gl-ocr = { path = "../gl-ocr" }
+gl-server = { path = "../gl-server" }
+serde.workspace = true
+serde_json.workspace = true
+sha2.workspace = true
