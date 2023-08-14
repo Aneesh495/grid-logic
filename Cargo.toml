@@ -8,6 +8,7 @@ members = [
     "crates/gl-generator",
     "crates/gl-ocr",
     "crates/gl-server",
+    "crates/gl-cli",
 ]
 
 [workspace.package]
