@@ -7,7 +7,10 @@ pub mod canonical;
 pub mod certificate;
 pub mod codec;
 pub mod coords;
+pub mod cost_model;
+pub mod equivalence;
 pub mod error;
+pub mod hodoku_codec;
 pub mod plugin;
 pub mod rng;
 pub mod rule_graph;
@@ -30,7 +33,13 @@ pub use coords::{
     is_region_connected, CellCoord, ConnectivityPolicy, D4Transform, GridDims, ProfileConfig,
     ProfileTier, RegionLayout, SymmetryKind, EXTENDED_MAX_SIZE, STANDARD_MAX_SIZE,
 };
+pub use cost_model::{estimate_formulation_cost, FormulationCostEstimate};
+pub use equivalence::{audit_rule_graph, diff_puzzle_specs, PuzzleDiff, RuleGraphAudit};
 pub use error::{CoreError, CoreResult, ValidationCode, ValidationDiagnostic, ValidationReport};
+pub use hodoku_codec::{
+    format_simple_sudoku, format_sukaku_candidates, migrate_spec_json, parse_sdm_collection,
+    parse_simple_sudoku, parse_sukaku_candidates, SukakuState,
+};
 pub use plugin::{FormulationSupport, PluginMetadata, PluginRegistry, VariantPlugin};
 pub use rng::DeterministicRng;
 pub use rule_graph::{ArithmeticConstraint, CellMembership, House, HouseKind, InequalityEdge, RuleGraph};
