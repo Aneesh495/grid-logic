@@ -162,3 +162,24 @@ fn canonicalization_preserves_equivalence() {
     let p2 = apply_d4_transform(&p1, D4Transform::Rotate90);
     assert_eq!(canonical_puzzle_digest(&p1), canonical_puzzle_digest(&p2));
 }
+
+#[test]
+fn hodoku_codecs_cost_model_and_rule_audit() {
+    let s = "53..7....6..195....98....6.8...6...34..8.3..17...2...6.6....28....419..5....8..79";
+    let p1 = parse_compact_grid(s, GridDims::classic_9x9()).unwrap();
+    let ss = format_simple_sudoku(&p1);
+    let p2 = parse_simple_sudoku(&ss, GridDims::classic_9x9()).unwrap();
+    assert_eq!(p1.givens, p2.givens);
+
+    let diff = diff_puzzle_specs(&p1, &p2);
+    assert!(diff.identical);
+
+    let cost = estimate_formulation_cost(&p1);
+    assert!(cost.estimated_dlx_columns >= 324);
+    assert!(cost.estimated_sat_vars >= 729);
+
+    let graph = RuleGraph::from_spec(&p1);
+    let audit = audit_rule_graph(&graph);
+    assert!(audit.valid);
+    assert_eq!(audit.min_houses_per_cell, 3);
+}
