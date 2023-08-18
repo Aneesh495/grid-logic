@@ -28,6 +28,10 @@ fn tutor_solves_classic_puzzle_without_peeking_and_validates_every_step() {
     assert_eq!(report.final_grid, expected);
     assert!(!report.steps.is_empty());
 
+    // Replay every deduction step independently from clean board
+    let replayed = replay_and_verify_tutor_steps(&spec, &report.steps).unwrap();
+    assert_eq!(replayed.grid, expected);
+
     // Validate every elimination and placement against exact solution
     for step in &report.steps {
         for p in &step.placements {
