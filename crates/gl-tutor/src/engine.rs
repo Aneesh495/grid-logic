@@ -1,5 +1,7 @@
 //! Human deduction tutor engine orchestrating step discovery, replay, and bifurcation reporting.
 
+use crate::aic::{find_aic, find_finned_x_wing};
+use crate::als::find_als_xz;
 use crate::basic::{
     find_hidden_single, find_hidden_subset, find_locked_candidates, find_naked_single,
     find_naked_subset,
@@ -66,8 +68,11 @@ impl HumanTutor {
             .or_else(|| find_basic_fish(board, graph, 3, step_index))
             .or_else(|| find_simple_coloring(board, graph, step_index))
             .or_else(|| find_basic_fish(board, graph, 4, step_index))
+            .or_else(|| find_finned_x_wing(board, graph, step_index))
             .or_else(|| find_x_chain(board, graph, step_index))
             .or_else(|| find_xy_chain(board, graph, step_index))
+            .or_else(|| find_aic(board, graph, step_index))
+            .or_else(|| find_als_xz(board, graph, step_index))
     }
 
     /// Runs the human tutor up to `max_steps` (or until solved / fixpoint / contradiction).
