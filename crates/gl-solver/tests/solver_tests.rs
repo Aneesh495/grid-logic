@@ -290,3 +290,35 @@ fn jigsaw_6x6_and_16x16_and_heuristic_comparison() {
     );
     assert_eq!(r16.status, SolveStatus::Unique);
 }
+
+#[test]
+fn portfolio_cross_validation_and_rup_verification() {
+    let s = "53..7....6..195....98....6.8...6...34..8.3..17...2...6.6....28....419..5....8..79";
+    let spec = parse_compact_grid(s, GridDims::classic_9x9()).unwrap();
+
+    let port = solve_portfolio(&spec, 2, SolverBudget::default(), CancellationToken::new());
+    assert_eq!(port.response.status, SolveStatus::Unique);
+
+    let agree = cross_validate_backends(&spec, 2, SolverBudget::default());
+    assert!(agree.agreed);
+    assert_eq!(agree.status, SolveStatus::Unique);
+
+    // RUP verification test on simple UNSAT CNF: (x1) AND (!x1 v x2) AND (!x2)
+    let orig = vec![
+        vec![Lit::pos(0)],
+        vec![Lit::neg(0), Lit::pos(1)],
+        vec![Lit::neg(1)],
+    ];
+    let proof = RupProof {
+        num_vars: 2,
+        original_clause_count: 3,
+        derived_clauses: vec![vec![]],
+    };
+    assert!(verify_rup_proof(&orig, &proof).is_ok());
+    let bad_proof = RupProof {
+        num_vars: 2,
+        original_clause_count: 2,
+        derived_clauses: vec![vec![]],
+    };
+    assert!(verify_rup_proof(&orig[..2], &bad_proof).is_err());
+}
