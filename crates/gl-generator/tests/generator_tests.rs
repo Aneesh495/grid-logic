@@ -124,3 +124,21 @@ fn generate_mini_corpus_and_large_25x25() {
     assert_eq!(manifest.total_verified, 10);
     let _ = std::fs::remove_dir_all(&tmp);
 }
+
+#[test]
+fn curated_holdouts_and_crosscheck_synthesis_validate() {
+    let holdouts = curated_holdout_fixtures();
+    assert!(holdouts.len() >= 10);
+    for h in &holdouts {
+        assert!(validate_puzzle_spec(&h.spec).valid, "invalid holdout {}", h.id);
+    }
+
+    for i in 0..32 {
+        let (_label, spec) = synthesize_crosscheck_board(777, i);
+        assert!(validate_puzzle_spec(&spec).valid);
+    }
+
+    let cal = calibrate_difficulty(&holdouts[0].spec);
+    let summary = summarize_calibration(&[cal]);
+    assert_eq!(summary.count, 1);
+}

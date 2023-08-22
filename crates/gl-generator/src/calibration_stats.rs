@@ -1,0 +1,73 @@
+//! Statistical calibration analyzer over difficulty assessments in a generated corpus.
+
+use crate::difficulty::{DifficultyAssessment, DifficultyBand};
+use serde::{Deserialize, Serialize};
+use std::collections::BTreeMap;
+
+/// Aggregated calibration statistics across a set of difficulty assessments.
+#[derive(Debug, Clone, Serialize, Deserialize)]
+pub struct CalibrationSummary {
+    pub count: usize,
+    pub mean_score: f64,
+    pub median_score: u32,
+    pub p95_score: u32,
+    pub mean_givens: f64,
+    pub mean_tutor_steps: f64,
+    pub branching_fraction: f64,
+    pub band_histogram: BTreeMap<String, usize>,
+}
+
+/// Computes calibration summary metrics across a slice of [`DifficultyAssessment`] records.
+pub fn summarize_calibration(items: &[DifficultyAssessment]) -> CalibrationSummary {
+    if items.is_empty() {
+        return CalibrationSummary {
+            count: 0,
+            mean_score: 0.0,
+            median_score: 0,
+            p95_score: 0,
+            mean_givens: 0.0,
+            mean_tutor_steps: 0.0,
+            branching_fraction: 0.0,
+            band_histogram: BTreeMap::new(),
+        };
+    }
+
+    let mut scores: Vec<u32> = items.iter().map(|x| x.score).collect();
+    scores.sort_unstable();
+    let n = items.len();
+    let mean_score = scores.iter().map(|&s| s as f64).sum::<f64>() / n as f64;
+    let median_score = scores[n / 2];
+    let p95_idx = ((n - 1) * 95) / 100;
+    let p95_score = scores[p95_idx];
+
+    let mean_givens = items.iter().map(|x| x.given_count as f64).sum::<f64>() / n as f64;
+    let mean_tutor_steps = items.iter().map(|x| x.tutor_steps as f64).sum::<f64>() / n as f64;
+    let branching_count = items.iter().filter(|x| x.requires_branching).count();
+    let branching_fraction = branching_count as f64 / n as f64;
+
+    let mut band_histogram: BTreeMap<String, usize> = BTreeMap::new();
+    for b in [
+        DifficultyBand::Beginner,
+        DifficultyBand::Easy,
+        DifficultyBand::Medium,
+        DifficultyBand::Hard,
+        DifficultyBand::Expert,
+        DifficultyBand::Master,
+    ] {
+        band_histogram.insert(format!("{:?}", b), 0);
+    }
+    for x in items {
+        *band_histogram.entry(format!("{:?}", x.band)).or_insert(0) += 1;
+    }
+
+    CalibrationSummary {
+        count: n,
+        mean_score,
+        median_score,
+        p95_score,
+        mean_givens,
+        mean_tutor_steps,
+        branching_fraction,
+        band_histogram,
+    }
+}
