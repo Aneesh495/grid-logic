@@ -145,3 +145,35 @@ fn semantic_negative_controls_reject_even_with_recomputed_hashes() {
         CertificateVerifier::verify_elimination_soundness(&ambig, 2, true_val, 50_000).unwrap();
     assert!(!false_elim);
 }
+
+#[test]
+fn trace_replay_and_holdout_evaluation_check_distinct_statuses() {
+    let s = "53..7....6..195....98....6.8...6...34..8.3..17...2...6.6....28....419..5....8..79";
+    let spec = parse_compact_grid(s, GridDims::classic_9x9()).unwrap();
+    let resp = SolverEngine::solve_and_prove_uniqueness(
+        &spec,
+        SolverStrategy::CpTrail,
+        SolverBudget::default(),
+        CancellationToken::new(),
+    );
+    let uniq = resp
+        .certificates
+        .iter()
+        .find_map(|c| match c {
+            TypedCertificate::Uniqueness(u) => Some(u),
+            _ => None,
+        })
+        .unwrap();
+    let replay = replay_trace_checkpoints(&spec, &uniq.blocked_search_trace);
+    assert!(replay.errors.is_empty());
+
+    let hold = evaluate_holdout_case(
+        "classic_wiki",
+        &spec,
+        HoldoutExpectedStatus::Unique,
+        resp.status,
+        &resp.certificates,
+        100_000,
+    );
+    assert!(hold.certificate_accepted && hold.oracle_agreed);
+}
