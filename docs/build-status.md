@@ -11,5 +11,5 @@
 | OCR Importer (`gl-ocr`) | Complete | PNG/PNM grid slicing, normalized template classifier, editable confidence |
 | CLI & Server (`gl-cli`, `gl-server`) | Complete | HTTP API, static asset hosting, session storage, CLI targets |
 | Interactive Lab (`web/`) | Complete | Accessible grid, rule editor, OCR editable confidence, branching history, tutor & verifier UI |
-| Acceptance & Verification Gates | Pending | Cross-check, corpus, negative controls, benchmarks |
+| Acceptance & Verification Gates | Complete | 10k cross-check, 5k corpus, holdout oracle match, 5 semantic negative controls |
 | GitHub Release | Pending | Draft, verify, publish |

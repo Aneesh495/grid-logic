@@ -1,0 +1,461 @@
+//! Independent evidence-bundle verifier and domain-specific semantic negative controls.
+
+use crate::bundle::*;
+use gl_core::{
+    read_verified_json, write_atomic_json, CheckpointLabel, ExistenceCertificate, ProofCoverage,
+    ProofTrace, PuzzleSpec, SolveStats, SolveStatus, SolverBackend, TraceCheckpoint,
+    TypedCertificate, UniquenessCertificate, UnsatisfiabilityCertificate, SCHEMA_VERSION,
+};
+use gl_generator::corpus::CorpusManifest;
+use gl_verifier::{CertificateVerifier, DirectChecker};
+use serde::{Deserialize, Serialize};
+use std::fs;
+use std::io::{BufRead, BufReader};
+use std::path::Path;
+
+/// Report emitted by [`verify_evidence_bundle`].
+#[derive(Debug, Clone, Serialize, Deserialize)]
+pub struct BundleVerificationReport {
+    pub accepted: bool,
+    pub manifest_run_id: String,
+    pub files_checked: usize,
+    pub holdouts_replayed: usize,
+    pub corpus_records_replayed: usize,
+    pub negative_controls: Vec<NegativeControlOutcome>,
+    pub errors: Vec<String>,
+}
+
+/// Outcome of a single semantic negative control mutation test.
+#[derive(Debug, Clone, Serialize, Deserialize)]
+pub struct NegativeControlOutcome {
+    pub control_id: String,
+    pub description: String,
+    pub rejected_as_expected: bool,
+    pub verifier_reason: String,
+}
+
+/// Strictly verifies an existing evidence bundle WITHOUT executing the generator workload,
+/// plus runs 5 semantic negative controls where hashes are recomputed on tampered claims.
+pub fn verify_evidence_bundle(
+    bundle_dir: &Path,
+    run_negative_controls: bool,
+) -> Result<BundleVerificationReport, String> {
+    let mut errors = Vec::new();
+    let manifest: BundleManifest =
+        read_verified_json(&bundle_dir.join("bundle_manifest.json")).map_err(|e| e.to_string())?;
+
+    if manifest.schema_version != SCHEMA_VERSION {
+        errors.push(format!("unsupported manifest schema {}", manifest.schema_version));
+    }
+
+    // 1. Verify every declared artifact file hash and size
+    for f in &manifest.files {
+        let full = bundle_dir.join(&f.relative_path);
+        match sha256_file(&full) {
+            Ok((actual_hash, actual_bytes)) => {
+                if actual_hash != f.sha256 {
+                    errors.push(format!(
+                        "SHA-256 mismatch on {}: expected {}, got {actual_hash}",
+                        f.relative_path, f.sha256
+                    ));
+                }
+                if actual_bytes != f.bytes {
+                    errors.push(format!(
+                        "size mismatch on {}: expected {}, got {actual_bytes}",
+                        f.relative_path, f.bytes
+                    ));
+                }
+            }
+            Err(e) => errors.push(e),
+        }
+    }
+
+    // 2. Check gate rollups honestly report zero failures and complete denominators
+    for g in &manifest.gates {
+        if g.failed > 0 || g.status != "passed" || g.completed < g.attempted {
+            errors.push(format!(
+                "gate '{}' not cleanly passed (status={}, passed={}/{}, failed={})",
+                g.gate_id, g.status, g.passed, g.attempted, g.failed
+            ));
+        }
+    }
+
+    // 3. Independently replay Holdout certificates and oracle verification
+    let holdouts: Vec<HoldoutArtifactItem> =
+        read_verified_json(&bundle_dir.join("holdout_results.json")).map_err(|e| e.to_string())?;
+    let mut holdouts_replayed = 0usize;
+    for h in &holdouts {
+        holdouts_replayed += 1;
+        if h.certificates.is_empty() {
+            errors.push(format!("holdout '{}' has zero certificates", h.id));
+            continue;
+        }
+        for cert in &h.certificates {
+            let v = CertificateVerifier::verify(&h.spec, cert, 150_000);
+            if !v.accepted {
+                errors.push(format!(
+                    "holdout '{}' certificate rejected by verifier: {}",
+                    h.id, v.reason
+                ));
+            }
+        }
+    }
+
+    // 4. Independently replay Integrated Demo deductions and uniqueness certificate
+    let demo: DemoArtifactBundle =
+        read_verified_json(&bundle_dir.join("demo_bundle.json")).map_err(|e| e.to_string())?;
+    if demo.deductions.len() < 2 {
+        errors.push("demo bundle has fewer than 2 checked deductions".into());
+    }
+    for step in &demo.deductions {
+        for e in &step.eliminations {
+            match CertificateVerifier::verify_elimination_soundness(
+                &demo.spec,
+                e.cell,
+                e.symbol,
+                100_000,
+            ) {
+                Ok(true) => {}
+                Ok(false) => errors.push(format!(
+                    "demo deduction emitted unsound elimination ({}, {})",
+                    e.cell, e.symbol
+                )),
+                Err(err) => errors.push(err),
+            }
+        }
+    }
+    for cert in &demo.certificates {
+        let v = CertificateVerifier::verify(&demo.spec, cert, 150_000);
+        if !v.accepted {
+            errors.push(format!("demo certificate rejected: {}", v.reason));
+        }
+    }
+
+    // 5. Independently verify corpus manifest and replay sampled + high-size JSONL records
+    let corpus_manifest: CorpusManifest =
+        read_verified_json(&bundle_dir.join("corpus/manifest.json")).map_err(|e| e.to_string())?;
+    if corpus_manifest.total_verified != corpus_manifest.total_requested {
+        errors.push(format!(
+            "corpus incomplete: verified {} / {}",
+            corpus_manifest.total_verified, corpus_manifest.total_requested
+        ));
+    }
+
+    let corpus_file = fs::File::open(bundle_dir.join("corpus/corpus.jsonl"))
+        .map_err(|e| format!("failed to open corpus.jsonl: {e}"))?;
+    let reader = BufReader::new(corpus_file);
+    let mut corpus_records_replayed = 0usize;
+
+    #[derive(Deserialize)]
+    struct CorpusRow {
+        index: usize,
+        slice: String,
+        spec: PuzzleSpec,
+        solution: Vec<u16>,
+    }
+
+    for (line_no, line_res) in reader.lines().enumerate() {
+        let line = line_res.map_err(|e| e.to_string())?;
+        let row: CorpusRow = serde_json::from_str(&line)
+            .map_err(|e| format!("corpus.jsonl parse error at line {line_no}: {e}"))?;
+        // Replay all 25x25/36x36/diagonal_killer plus deterministic 1-in-10 sample across entire corpus
+        let must_check = row.index % 10 == 0
+            || row.spec.dims.size >= 16
+            || row.slice == "diagonal_killer_9x9";
+        if must_check {
+            corpus_records_replayed += 1;
+            let direct = DirectChecker::check_solution(&row.spec, &row.solution);
+            if !direct.valid {
+                errors.push(format!(
+                    "corpus entry #{} ({}) solution failed direct checker",
+                    row.index, row.slice
+                ));
+            }
+        }
+    }
+
+    // 6. Execute 5 semantic negative controls if requested
+    let negative_controls = if run_negative_controls {
+        execute_semantic_negative_controls(bundle_dir, &demo, &holdouts)?
+    } else {
+        Vec::new()
+    };
+
+    for nc in &negative_controls {
+        if !nc.rejected_as_expected {
+            errors.push(format!(
+                "negative control '{}' failed to reject tampered bundle",
+                nc.control_id
+            ));
+        }
+    }
+
+    Ok(BundleVerificationReport {
+        accepted: errors.is_empty(),
+        manifest_run_id: manifest.run_id,
+        files_checked: manifest.files.len(),
+        holdouts_replayed,
+        corpus_records_replayed,
+        negative_controls,
+        errors,
+    })
+}
+
+fn execute_semantic_negative_controls(
+    bundle_dir: &Path,
+    demo: &DemoArtifactBundle,
+    holdouts: &[HoldoutArtifactItem],
+) -> Result<Vec<NegativeControlOutcome>, String> {
+    let mut outcomes = Vec::new();
+    let stage_root = bundle_dir.join("_neg_control_stage");
+    let _ = fs::remove_dir_all(&stage_root);
+    fs::create_dir_all(&stage_root).map_err(|e| e.to_string())?;
+
+    // Helper to clone core bundle files into a temp stage and re-hash bundle_manifest.json
+    let clone_bundle_with_rehash = |sub: &Path,
+                                    mut_holdouts: Option<&Vec<HoldoutArtifactItem>>,
+                                    mut_demo: Option<&DemoArtifactBundle>,
+                                    mut_manifest_fn: Option<&dyn Fn(&mut BundleManifest)>|
+     -> Result<(), String> {
+        fs::create_dir_all(sub.join("corpus")).map_err(|e| e.to_string())?;
+        for rel in [
+            "variant_exhaustive_report.json",
+            "crosscheck_summary.json",
+            "holdout_results.json",
+            "demo_bundle.json",
+            "ocr_check.json",
+            "corpus/manifest.json",
+            "corpus/corpus.jsonl",
+        ] {
+            fs::copy(bundle_dir.join(rel), sub.join(rel)).map_err(|e| e.to_string())?;
+        }
+        if let Some(h) = mut_holdouts {
+            write_atomic_json(&sub.join("holdout_results.json"), h).map_err(|e| e.to_string())?;
+        }
+        if let Some(d) = mut_demo {
+            write_atomic_json(&sub.join("demo_bundle.json"), d).map_err(|e| e.to_string())?;
+        }
+        let mut man: BundleManifest =
+            read_verified_json(&bundle_dir.join("bundle_manifest.json"))
+                .map_err(|e| e.to_string())?;
+        man.files = build_file_entries(
+            sub,
+            &[
+                "variant_exhaustive_report.json",
+                "crosscheck_summary.json",
+                "holdout_results.json",
+                "corpus/manifest.json",
+                "corpus/corpus.jsonl",
+                "demo_bundle.json",
+                "ocr_check.json",
+            ],
+        )?;
+        if let Some(f) = mut_manifest_fn {
+            f(&mut man);
+        }
+        write_atomic_json(&sub.join("bundle_manifest.json"), &man).map_err(|e| e.to_string())?;
+        Ok(())
+    };
+
+    // NC-1: Mutate solution assignment in demo certificate and recompute cert_hash + manifest SHA-256
+    {
+        let sub = stage_root.join("nc1_mutated_solution");
+        let mut bad_demo = demo.clone();
+        let sol = bad_demo
+            .certificates
+            .iter()
+            .find_map(|c| match c {
+                TypedCertificate::Uniqueness(u) => Some(u.solution.clone()),
+                _ => None,
+            })
+            .unwrap();
+        let mut bad_sol = sol;
+        bad_sol.swap(0, 1);
+        bad_demo.certificates = vec![TypedCertificate::Existence(ExistenceCertificate::new(
+            bad_demo.spec.content_hash(),
+            SolverBackend::External,
+            bad_sol,
+            SolveStats::default(),
+        ))];
+        clone_bundle_with_rehash(&sub, None, Some(&bad_demo), None)?;
+        let rep = verify_evidence_bundle(&sub, false)?;
+        outcomes.push(NegativeControlOutcome {
+            control_id: "NC-1-mutated-solution".into(),
+            description: "Mutate solution witness with recomputed cert_hash and manifest SHA-256".into(),
+            rejected_as_expected: !rep.accepted,
+            verifier_reason: rep.errors.join("; "),
+        });
+    }
+
+    // NC-2: Replace ambiguous multi-solution holdout with forged UniquenessCertificate (missed alternative)
+    {
+        let sub = stage_root.join("nc2_missed_alternative");
+        let mut bad_holdouts = holdouts.to_vec();
+        let multi_item = bad_holdouts
+            .iter_mut()
+            .find(|h| h.id == "multi_9x9_16clue")
+            .expect("multi_9x9_16clue holdout present");
+        let w1 = multi_item
+            .certificates
+            .iter()
+            .find_map(|c| match c {
+                TypedCertificate::Count(cc) => cc.witnesses.first().cloned(),
+                _ => None,
+            })
+            .unwrap();
+        let mut forged_trace = ProofTrace {
+            schema_version: SCHEMA_VERSION.into(),
+            puzzle_hash: multi_item.spec.content_hash(),
+            backend: SolverBackend::External,
+            blocked_solutions: vec![w1.clone()],
+            checkpoints: vec![TraceCheckpoint {
+                step_id: 1,
+                depth: 0,
+                label: CheckpointLabel::BranchExhausted,
+                cell: None,
+                value: None,
+                detail: "forged uniqueness".into(),
+                state_digest: "0000".into(),
+            }],
+            coverage: ProofCoverage {
+                total_checkpoints: 1,
+                branch_points: 0,
+                conflict_points: 0,
+                exhausted_branches: 1,
+                max_depth: 0,
+                truncated: false,
+            },
+            trace_hash: String::new(),
+        };
+        forged_trace.seal();
+        let mut forged_u = UniquenessCertificate {
+            schema_version: SCHEMA_VERSION.into(),
+            puzzle_hash: multi_item.spec.content_hash(),
+            backend: SolverBackend::External,
+            solution: w1,
+            blocked_search_trace: forged_trace,
+            stats: SolveStats::default(),
+            cert_hash: String::new(),
+        };
+        forged_u.cert_hash = forged_u.compute_hash();
+        multi_item.status = SolveStatus::Unique;
+        multi_item.certificates = vec![TypedCertificate::Uniqueness(forged_u)];
+        clone_bundle_with_rehash(&sub, Some(&bad_holdouts), None, None)?;
+        let rep = verify_evidence_bundle(&sub, false)?;
+        outcomes.push(NegativeControlOutcome {
+            control_id: "NC-2-missed-alternative".into(),
+            description: "Claim uniqueness on ambiguous puzzle with recomputed trace/cert/manifest hashes".into(),
+            rejected_as_expected: !rep.accepted,
+            verifier_reason: rep.errors.join("; "),
+        });
+    }
+
+    // NC-3: Forge UnsatisfiabilityCertificate on solvable puzzle with valid hashes
+    {
+        let sub = stage_root.join("nc3_forged_unsat");
+        let mut bad_holdouts = holdouts.to_vec();
+        let solvable = bad_holdouts
+            .iter_mut()
+            .find(|h| h.id == "combo_4x4_unique")
+            .expect("combo_4x4_unique holdout present");
+        let mut forged_trace = ProofTrace {
+            schema_version: SCHEMA_VERSION.into(),
+            puzzle_hash: solvable.spec.content_hash(),
+            backend: SolverBackend::External,
+            blocked_solutions: Vec::new(),
+            checkpoints: vec![TraceCheckpoint {
+                step_id: 1,
+                depth: 0,
+                label: CheckpointLabel::BranchExhausted,
+                cell: None,
+                value: None,
+                detail: "forged unsat".into(),
+                state_digest: "deadbeef".into(),
+            }],
+            coverage: ProofCoverage {
+                total_checkpoints: 1,
+                branch_points: 0,
+                conflict_points: 0,
+                exhausted_branches: 1,
+                max_depth: 0,
+                truncated: false,
+            },
+            trace_hash: String::new(),
+        };
+        forged_trace.seal();
+        let mut forged_unsat = UnsatisfiabilityCertificate {
+            schema_version: SCHEMA_VERSION.into(),
+            puzzle_hash: solvable.spec.content_hash(),
+            backend: SolverBackend::External,
+            unsat_trace: forged_trace,
+            stats: SolveStats::default(),
+            cert_hash: String::new(),
+        };
+        forged_unsat.cert_hash = forged_unsat.compute_hash();
+        solvable.status = SolveStatus::Unsat;
+        solvable.certificates = vec![TypedCertificate::Unsat(forged_unsat)];
+        clone_bundle_with_rehash(&sub, Some(&bad_holdouts), None, None)?;
+        let rep = verify_evidence_bundle(&sub, false)?;
+        outcomes.push(NegativeControlOutcome {
+            control_id: "NC-3-forged-unsat".into(),
+            description: "Forge UNSAT certificate on solvable multi-variant puzzle with valid hashes".into(),
+            rejected_as_expected: !rep.accepted,
+            verifier_reason: rep.errors.join("; "),
+        });
+    }
+
+    // NC-4: Inject a false candidate elimination into checked demo deductions
+    {
+        let sub = stage_root.join("nc4_false_elimination");
+        let mut bad_demo = demo.clone();
+        let true_sol = bad_demo
+            .certificates
+            .iter()
+            .find_map(|c| match c {
+                TypedCertificate::Uniqueness(u) => Some(u.solution.clone()),
+                _ => None,
+            })
+            .unwrap();
+        let target_cell = bad_demo
+            .spec
+            .givens
+            .iter()
+            .position(|&v| v == 0)
+            .unwrap();
+        bad_demo.deductions[0].eliminations.push(gl_tutor::CandidateElimination {
+            cell: target_cell,
+            symbol: true_sol[target_cell],
+        });
+        clone_bundle_with_rehash(&sub, None, Some(&bad_demo), None)?;
+        let rep = verify_evidence_bundle(&sub, false)?;
+        outcomes.push(NegativeControlOutcome {
+            control_id: "NC-4-false-elimination".into(),
+            description: "Inject unsound elimination of true solution symbol into deduction log".into(),
+            rejected_as_expected: !rep.accepted,
+            verifier_reason: rep.errors.join("; "),
+        });
+    }
+
+    // NC-5: Alter gate rollup to hide failure / incomplete work while keeping manifest hashes valid
+    {
+        let sub = stage_root.join("nc5_rollup_omission");
+        clone_bundle_with_rehash(
+            &sub,
+            None,
+            None,
+            Some(&|man: &mut BundleManifest| {
+                man.gates[0].failed = 1;
+            }),
+        )?;
+        let rep = verify_evidence_bundle(&sub, false)?;
+        outcomes.push(NegativeControlOutcome {
+            control_id: "NC-5-rollup-failure".into(),
+            description: "Record gate failure in rollup and verify bundle verifier rejects even with valid hashes".into(),
+            rejected_as_expected: !rep.accepted,
+            verifier_reason: rep.errors.join("; "),
+        });
+    }
+
+    let _ = fs::remove_dir_all(&stage_root);
+    Ok(outcomes)
+}

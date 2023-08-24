@@ -120,10 +120,6 @@ pub fn builtin_presets() -> Vec<PuzzlePreset> {
     jigsaw6.variants.classic = false;
     jigsaw6.variants.jigsaw = true;
     jigsaw6.givens[0] = 1;
-    jigsaw6.givens[7] = 5;
-    jigsaw6.givens[14] = 3;
-    jigsaw6.givens[21] = 2;
-    jigsaw6.givens[28] = 6;
     jigsaw6.givens[35] = 4;
     jigsaw6.ensure_id();
 
