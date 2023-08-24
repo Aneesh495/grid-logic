@@ -121,17 +121,9 @@ pub fn curated_holdout_fixtures() -> Vec<HoldoutFixture> {
         });
     }
 
-    // Unsatisfiable 9x9 (subtle propagation contradiction with valid static givens)
-    if let Ok(mut unsat9) = parse_compact_grid(
-        "53..7....6..195....98....6.8...6...34..8.3..17...2...6.6....28....419..5....8..78",
-        GridDims::classic_9x9(),
-    ) {
-        // Wait: last char '8' in row 8 conflicts with '8' at R9C5! Let's make a statically valid UNSAT
-        // by putting 9 in R1C2? No, let's make R1C8=6? Let's use 4x4/9x9 clean hidden contradiction:
-        // Take wiki_classic solution at R1C3=4 and place 4? No, place a wrong value compatible with row/col/block givens!
-        let _ = unsat9;
-    }
-    // Wiki classic has R1C3=4 in its unique solution; forcing R1C3=1 (not in R1, C3, or B1 givens!) makes it statically valid yet UNSAT!
+    // Unsatisfiable 9x9 (statically valid givens that propagate to contradiction)
+    // Wiki classic has R1C3=4 in its unique solution; forcing R1C3=1 (not in R1, C3, or B1 givens)
+    // makes it statically valid yet UNSAT.
     if let Ok(mut unsat9) = parse_compact_grid(
         "531.7....6..195....98....6.8...6...34..8.3..17...2...6.6....28....419..5....8..79",
         GridDims::classic_9x9(),
@@ -164,10 +156,6 @@ pub fn curated_holdout_fixtures() -> Vec<HoldoutFixture> {
     jig6.variants.classic = false;
     jig6.variants.jigsaw = true;
     jig6.givens[0] = 1;
-    jig6.givens[7] = 5;
-    jig6.givens[14] = 3;
-    jig6.givens[21] = 2;
-    jig6.givens[28] = 6;
     jig6.givens[35] = 4;
     jig6.ensure_id();
     out.push(HoldoutFixture {
