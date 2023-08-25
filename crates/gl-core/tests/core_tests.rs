@@ -182,4 +182,8 @@ fn hodoku_codecs_cost_model_and_rule_audit() {
     let audit = audit_rule_graph(&graph);
     assert!(audit.valid);
     assert_eq!(audit.min_houses_per_cell, 3);
+
+    let svg = render_puzzle_svg(&p1, &SvgRenderOptions::default());
+    assert!(svg.starts_with("<svg "));
+    assert!(svg.contains("</svg>"));
 }
