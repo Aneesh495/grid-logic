@@ -15,6 +15,7 @@ pub mod plugin;
 pub mod rng;
 pub mod rule_graph;
 pub mod spec;
+pub mod svg_render;
 pub mod validator;
 
 pub use bitset::CandidateSet;
@@ -47,4 +48,5 @@ pub use spec::{
     hex_encode, ArrowConstraint, KillerCage, PuzzleOrigin, PuzzleSpec, Thermometer, VariantSet,
     SCHEMA_VERSION,
 };
+pub use svg_render::{render_puzzle_svg, SvgRenderOptions};
 pub use validator::validate_puzzle_spec;
