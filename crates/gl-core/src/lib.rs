@@ -17,6 +17,7 @@ pub mod rng;
 pub mod rule_graph;
 pub mod spec;
 pub mod svg_render;
+pub mod symmetry_group;
 pub mod validator;
 
 pub use bitset::CandidateSet;
@@ -51,4 +52,5 @@ pub use spec::{
     SCHEMA_VERSION,
 };
 pub use svg_render::{render_puzzle_svg, SvgRenderOptions};
+pub use symmetry_group::{d4_preserves_rule_structure, detect_given_symmetry, permute_band_rows};
 pub use validator::validate_puzzle_spec;
