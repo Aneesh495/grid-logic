@@ -11,6 +11,7 @@ pub mod cost_model;
 pub mod equivalence;
 pub mod error;
 pub mod hodoku_codec;
+pub mod notes_state;
 pub mod plugin;
 pub mod rng;
 pub mod rule_graph;
@@ -41,6 +42,7 @@ pub use hodoku_codec::{
     format_simple_sudoku, format_sukaku_candidates, migrate_spec_json, parse_sdm_collection,
     parse_simple_sudoku, parse_sukaku_candidates, SukakuState,
 };
+pub use notes_state::{BoardMarkup, CellColorTag};
 pub use plugin::{FormulationSupport, PluginMetadata, PluginRegistry, VariantPlugin};
 pub use rng::DeterministicRng;
 pub use rule_graph::{ArithmeticConstraint, CellMembership, House, HouseKind, InequalityEdge, RuleGraph};
