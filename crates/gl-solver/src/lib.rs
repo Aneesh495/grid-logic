@@ -3,6 +3,7 @@
 
 pub mod cp;
 pub mod dlx;
+pub mod dlx_audit;
 pub mod engine;
 pub mod killer_sum;
 pub mod portfolio;
@@ -15,6 +16,7 @@ pub use cp::{
     solve_cp, CpConfig, CpResult, RestartSchedule, ValueOrdering, VariableHeuristic,
 };
 pub use dlx::{verify_exact_cover_equivalence, DlxResult, DlxSolver, ExactCoverColumn, ExactCoverMapping};
+pub use dlx_audit::{audit_exact_cover_bijection, build_and_audit_dlx, DlxMatrixDiagnostics};
 pub use engine::{EngineResponse, HeuristicComparisonRow, SolverEngine, SolverStrategy};
 pub use killer_sum::{derive_killer_residual_cages, DerivedSubCage};
 pub use portfolio::{cross_validate_backends, solve_portfolio, CrossBackendAgreement, PortfolioOutcome};
