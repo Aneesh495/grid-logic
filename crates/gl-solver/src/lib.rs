@@ -10,6 +10,7 @@ pub mod portfolio;
 pub mod propagator;
 pub mod sat;
 pub mod sat_rup;
+pub mod thermo_chain;
 pub mod trail;
 
 pub use cp::{
@@ -23,4 +24,5 @@ pub use portfolio::{cross_validate_backends, solve_portfolio, CrossBackendAgreem
 pub use propagator::{propagate_to_fixpoint, PropOutcome};
 pub use sat::{verify_sat_equivalence, CdclSolver, CnfFormula, Lit, SatMapping, SatResult};
 pub use sat_rup::{dimacs_to_lit, lit_to_dimacs, verify_rup_proof, RupProof};
+pub use thermo_chain::propagate_thermometer_transitive_closure;
 pub use trail::TrailState;
