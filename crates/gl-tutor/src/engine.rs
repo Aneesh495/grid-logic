@@ -11,6 +11,7 @@ use crate::fish_wings::{find_basic_fish, find_w_wing, find_xy_wing, find_xyz_win
 use crate::model::{
     BifurcationAdvice, DeductionStep, TechniqueKind, TechniqueTier, TutorBoard, TutorStatus,
 };
+use crate::sue_de_coq::find_sue_de_coq;
 use crate::variants::{
     find_anti_knight_locked, find_arrow_bounds, find_killer_combination,
     find_killer_innies_outies, find_thermometer_bounds,
@@ -73,6 +74,7 @@ impl HumanTutor {
             .or_else(|| find_xy_chain(board, graph, step_index))
             .or_else(|| find_aic(board, graph, step_index))
             .or_else(|| find_als_xz(board, graph, step_index))
+            .or_else(|| find_sue_de_coq(board, graph, step_index))
     }
 
     /// Runs the human tutor up to `max_steps` (or until solved / fixpoint / contradiction).
