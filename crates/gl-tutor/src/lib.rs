@@ -8,6 +8,7 @@ pub mod chains;
 pub mod engine;
 pub mod fish_wings;
 pub mod model;
+pub mod sue_de_coq;
 pub mod variants;
 
 pub use audit::replay_and_verify_tutor_steps;
