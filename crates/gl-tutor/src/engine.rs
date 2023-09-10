@@ -8,6 +8,7 @@ use crate::basic::{
 };
 use crate::chains::{find_simple_coloring, find_x_chain, find_xy_chain};
 use crate::fish_wings::{find_basic_fish, find_w_wing, find_xy_wing, find_xyz_wing};
+use crate::killer_advanced::{find_killer_locked_digits, find_killer_two_house_innie};
 use crate::model::{
     BifurcationAdvice, DeductionStep, TechniqueKind, TechniqueTier, TutorBoard, TutorStatus,
 };
@@ -58,6 +59,8 @@ impl HumanTutor {
             .or_else(|| find_naked_subset(board, graph, 2, step_index))
             .or_else(|| find_hidden_subset(board, graph, 2, step_index))
             .or_else(|| find_killer_innies_outies(board, graph, step_index))
+            .or_else(|| find_killer_locked_digits(board, graph, step_index))
+            .or_else(|| find_killer_two_house_innie(board, graph, step_index))
             .or_else(|| find_naked_subset(board, graph, 3, step_index))
             .or_else(|| find_hidden_subset(board, graph, 3, step_index))
             .or_else(|| find_basic_fish(board, graph, 2, step_index))

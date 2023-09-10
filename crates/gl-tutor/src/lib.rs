@@ -5,13 +5,16 @@ pub mod als;
 pub mod audit;
 pub mod basic;
 pub mod chains;
+pub mod difficulty_explain;
 pub mod engine;
 pub mod fish_wings;
+pub mod killer_advanced;
 pub mod model;
 pub mod sue_de_coq;
 pub mod variants;
 
 pub use audit::replay_and_verify_tutor_steps;
+pub use difficulty_explain::{summarize_tutor_report, TutorNarrativeSummary};
 pub use engine::{HumanTutor, TutorReport};
 pub use model::{
     BifurcationAdvice, CandidateElimination, CellPlacement, DeductionStep, InferenceLink,
