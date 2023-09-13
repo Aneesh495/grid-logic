@@ -36,4 +36,9 @@ fn ocr_png_roundtrip_and_editable_confidence() {
     ocr.set_cell_override(2, 4, Some(0.95));
     let imported = ocr.to_puzzle_spec(GridDims::classic_9x9());
     assert_eq!(imported.givens[2], 4);
+
+    let sauvola_bin = sauvola_binarize(&decoded, 15, 0.25);
+    assert_eq!(sauvola_bin.len(), decoded.width * decoded.height);
+    let h_lines = refine_grid_line_positions(&sauvola_bin, decoded.width, decoded.height, true, 9);
+    assert_eq!(h_lines.len(), 10);
 }
