@@ -5,6 +5,7 @@ pub mod calibration_stats;
 pub mod corpus;
 pub mod difficulty;
 pub mod holdouts;
+pub mod symmetric_carver;
 
 pub use builder::{
     generate_connected_jigsaw_regions, generate_puzzle, generate_solved_grid, GenerateConfig,
@@ -19,3 +20,4 @@ pub use difficulty::{calibrate_difficulty, DifficultyAssessment, DifficultyBand}
 pub use holdouts::{
     curated_holdout_fixtures, synthesize_crosscheck_board, FixtureExpectation, HoldoutFixture,
 };
+pub use symmetric_carver::{carve_symmetric_killer_cages, count_redundant_givens};
