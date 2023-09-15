@@ -1,6 +1,7 @@
 //! `gl-server`: Local HTTP API and static web asset server for the Grid Logic Puzzle Lab.
 
 pub mod api;
+pub mod extra_routes;
 pub mod presets;
 pub mod server;
 
