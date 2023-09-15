@@ -1,6 +1,7 @@
 //! HTTP server wiring API endpoints and static SPA assets for the Interactive Puzzle Lab.
 
 use crate::api::*;
+use crate::extra_routes::*;
 use gl_core::{CancellationToken, PuzzleSpec};
 use gl_generator::GenerateConfig;
 use std::fs;
@@ -124,6 +125,48 @@ pub fn dispatch_request(mut req: Request, state: &AppState, static_dir: &Path) {
                         Ok(res) => json_ok(&res),
                         Err(e) => json_error(400, &e),
                     },
+                    Err(e) => json_error(400, &e.to_string()),
+                }
+            }
+            (Method::Post, "/api/v1/export-svg") => {
+                match serde_json::from_slice::<ExportSvgRequest>(&body) {
+                    Ok(er) => json_ok(&handle_export_svg(er)),
+                    Err(e) => json_error(400, &e.to_string()),
+                }
+            }
+            (Method::Post, "/api/v1/cost-estimate") => {
+                match serde_json::from_slice::<PuzzleSpec>(&body) {
+                    Ok(spec) => json_ok(&handle_cost_estimate(&spec)),
+                    Err(e) => json_error(400, &e.to_string()),
+                }
+            }
+            (Method::Post, "/api/v1/rule-graph") => {
+                match serde_json::from_slice::<PuzzleSpec>(&body) {
+                    Ok(spec) => json_ok(&handle_inspect_rule_graph(&spec)),
+                    Err(e) => json_error(400, &e.to_string()),
+                }
+            }
+            (Method::Post, "/api/v1/sukaku/parse") => {
+                match serde_json::from_slice::<SukakuParseRequest>(&body) {
+                    Ok(sr) => match handle_parse_sukaku(sr) {
+                        Ok(res) => json_ok(&res),
+                        Err(e) => json_error(400, &e),
+                    },
+                    Err(e) => json_error(400, &e.to_string()),
+                }
+            }
+            (Method::Post, "/api/v1/simple-sudoku/parse") => {
+                match serde_json::from_slice::<SukakuParseRequest>(&body) {
+                    Ok(sr) => match handle_parse_simple_sudoku(sr) {
+                        Ok(res) => json_ok(&res),
+                        Err(e) => json_error(400, &e),
+                    },
+                    Err(e) => json_error(400, &e.to_string()),
+                }
+            }
+            (Method::Post, "/api/v1/format-text") => {
+                match serde_json::from_slice::<PuzzleSpec>(&body) {
+                    Ok(spec) => json_ok(&handle_format_text_variants(&spec)),
                     Err(e) => json_error(400, &e.to_string()),
                 }
             }
