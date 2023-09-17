@@ -1,6 +1,7 @@
 //! `grid-logic` CLI entrypoint.
 
 mod commands;
+mod extra_cmds;
 
 use clap::{Parser, Subcommand};
 use std::path::PathBuf;
@@ -130,6 +131,42 @@ enum Commands {
     },
     /// Inspect runtime environment and capabilities.
     Doctor,
+    /// Export a puzzle specification as a standalone SVG board diagram.
+    ExportSvg {
+        #[arg(long)]
+        input: String,
+        #[arg(long, default_value_t = 3)]
+        block_rows: usize,
+        #[arg(long, default_value_t = 3)]
+        block_cols: usize,
+        #[arg(long)]
+        out: PathBuf,
+    },
+    /// Estimate Exact Cover and SAT resource costs before solving.
+    CostEstimate {
+        #[arg(long)]
+        input: String,
+        #[arg(long, default_value_t = 3)]
+        block_rows: usize,
+        #[arg(long, default_value_t = 3)]
+        block_cols: usize,
+    },
+    /// Audit static puzzle validity and rule-graph symmetry.
+    AuditSpec {
+        #[arg(long)]
+        input: String,
+        #[arg(long, default_value_t = 3)]
+        block_rows: usize,
+        #[arg(long, default_value_t = 3)]
+        block_cols: usize,
+    },
+    /// Cross-check solver backends across seeded synthetic boards.
+    CrossCheck {
+        #[arg(long, default_value_t = 2026)]
+        seed: u64,
+        #[arg(long, default_value_t = 100)]
+        count: usize,
+    },
 }
 
 fn main() {
@@ -212,6 +249,23 @@ fn main() {
             session_dir,
         } => commands::cmd_serve(&bind, static_dir, session_dir),
         Commands::Doctor => commands::cmd_doctor(),
+        Commands::ExportSvg {
+            input,
+            block_rows,
+            block_cols,
+            out,
+        } => extra_cmds::cmd_export_svg(&input, block_rows, block_cols, &out),
+        Commands::CostEstimate {
+            input,
+            block_rows,
+            block_cols,
+        } => extra_cmds::cmd_cost_estimate(&input, block_rows, block_cols),
+        Commands::AuditSpec {
+            input,
+            block_rows,
+            block_cols,
+        } => extra_cmds::cmd_audit_spec(&input, block_rows, block_cols),
+        Commands::CrossCheck { seed, count } => extra_cmds::cmd_cross_check(seed, count),
     };
 
     match res {
