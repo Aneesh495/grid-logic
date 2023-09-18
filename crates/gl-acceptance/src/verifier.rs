@@ -224,6 +224,7 @@ fn execute_semantic_negative_controls(
             "holdout_results.json",
             "demo_bundle.json",
             "ocr_check.json",
+            "perf_metrics.json",
             "corpus/manifest.json",
             "corpus/corpus.jsonl",
         ] {
@@ -248,6 +249,7 @@ fn execute_semantic_negative_controls(
                 "corpus/corpus.jsonl",
                 "demo_bundle.json",
                 "ocr_check.json",
+                "perf_metrics.json",
             ],
         )?;
         if let Some(f) = mut_manifest_fn {

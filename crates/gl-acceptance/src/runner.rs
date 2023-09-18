@@ -1,6 +1,7 @@
 //! Acceptance workload runner generating the complete evidence bundle across all gates.
 
 use crate::bundle::*;
+use crate::perf_bench::run_perf_benchmarks;
 use gl_core::{
     validate_puzzle_spec, write_atomic_json, CancellationToken, ConnectivityPolicy, GridDims,
     KillerCage, ProfileConfig, PuzzleSpec, RegionLayout, SolveStatus, SolverBudget, Thermometer,
@@ -113,6 +114,7 @@ pub fn run_acceptance(
     // Gate 5: Integrated Diagonal Killer Demo + OCR roundtrip gate
     let g5_t = Instant::now();
     let (demo_ok, ocr_ok) = run_demo_and_ocr_gate(out_dir)?;
+    let _perf = run_perf_benchmarks(out_dir)?;
     let g5_passed = (demo_ok as usize) + (ocr_ok as usize);
     let g5_failed = 2 - g5_passed;
     gates.push(GateRollup {
@@ -135,6 +137,7 @@ pub fn run_acceptance(
             "corpus/corpus.jsonl",
             "demo_bundle.json",
             "ocr_check.json",
+            "perf_metrics.json",
         ],
     )?;
 
