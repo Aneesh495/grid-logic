@@ -1,0 +1,187 @@
+import { getKnightPeers, getRegionOfCell } from "./formats";
+import type { PuzzleSpec, ValidationDiagnostic } from "./types";
+
+/**
+ * Computes sound peer-eliminated candidate pencil marks for every empty cell.
+ */
+export function computePencilMarks(spec: PuzzleSpec, grid: number[]): number[][] {
+  const size = spec.dims.size;
+  const total = size * size;
+  const notes: number[][] = Array.from({ length: total }, () => []);
+
+  const rowUsed: Set<number>[] = Array.from({ length: size }, () => new Set());
+  const colUsed: Set<number>[] = Array.from({ length: size }, () => new Set());
+  const regUsed: Set<number>[] = Array.from({ length: size }, () => new Set());
+  const mainDiagUsed = new Set<number>();
+  const antiDiagUsed = new Set<number>();
+
+  for (let idx = 0; idx < total; idx++) {
+    const v = grid[idx] ?? 0;
+    if (v <= 0) continue;
+    const r = Math.floor(idx / size);
+    const c = idx % size;
+    const reg = getRegionOfCell(spec, idx);
+    rowUsed[r].add(v);
+    colUsed[c].add(v);
+    if (regUsed[reg]) regUsed[reg].add(v);
+    if (spec.variants.diagonal && r === c) mainDiagUsed.add(v);
+    if (spec.variants.diagonal && r + c === size - 1) antiDiagUsed.add(v);
+  }
+
+  for (let idx = 0; idx < total; idx++) {
+    if ((grid[idx] ?? 0) > 0) continue;
+    const r = Math.floor(idx / size);
+    const c = idx % size;
+    const reg = getRegionOfCell(spec, idx);
+    const knightPeers = spec.variants.anti_knight
+      ? getKnightPeers(size, idx)
+      : new Set<number>();
+
+    const knightVals = new Set<number>();
+    for (const kp of knightPeers) {
+      if ((grid[kp] ?? 0) > 0) knightVals.add(grid[kp]);
+    }
+
+    const allowed: number[] = [];
+    for (let sym = 1; sym <= size; sym++) {
+      if (rowUsed[r].has(sym) || colUsed[c].has(sym)) continue;
+      if (regUsed[reg]?.has(sym)) continue;
+      if (spec.variants.diagonal && r === c && mainDiagUsed.has(sym)) continue;
+      if (spec.variants.diagonal && r + c === size - 1 && antiDiagUsed.has(sym)) continue;
+      if (knightVals.has(sym)) continue;
+      allowed.push(sym);
+    }
+    notes[idx] = allowed;
+  }
+
+  // Enforce static thermometer position bounds
+  for (const thermo of spec.thermometers) {
+    const len = thermo.cells.length;
+    for (let pos = 0; pos < len; pos++) {
+      const cell = thermo.cells[pos];
+      if ((grid[cell] ?? 0) > 0) continue;
+      const minAllowed = pos + 1;
+      const maxAllowed = size - (len - 1 - pos);
+      notes[cell] = notes[cell].filter((s) => s >= minAllowed && s <= maxAllowed);
+    }
+  }
+
+  return notes;
+}
+
+/**
+ * Finds conflicting cells in the current player grid against active rules.
+ */
+export function findGridConflicts(spec: PuzzleSpec, grid: number[]): ValidationDiagnostic[] {
+  const size = spec.dims.size;
+  const total = size * size;
+  const diags: ValidationDiagnostic[] = [];
+
+  for (let idx = 0; idx < total; idx++) {
+    const v = grid[idx] ?? 0;
+    if (v <= 0) continue;
+    const r = Math.floor(idx / size);
+    const c = idx % size;
+    const reg = getRegionOfCell(spec, idx);
+
+    for (let other = idx + 1; other < total; other++) {
+      if (grid[other] !== v) continue;
+      const or = Math.floor(other / size);
+      const oc = other % size;
+      const oreg = getRegionOfCell(spec, other);
+      const sameDiag =
+        spec.variants.diagonal &&
+        ((r === c && or === oc) || (r + c === size - 1 && or + oc === size - 1));
+      const knight =
+        spec.variants.anti_knight &&
+        ((Math.abs(r - or) === 1 && Math.abs(c - oc) === 2) ||
+          (Math.abs(r - or) === 2 && Math.abs(c - oc) === 1));
+
+      if (r === or || c === oc || reg === oreg || sameDiag || knight) {
+        diags.push({
+          code: knight ? "anti_knight_conflict" : "peer_conflict",
+          message: `Cells R${r + 1}C${c + 1} and R${or + 1}C${oc + 1} both hold ${v}`,
+          cell_indices: [idx, other],
+        });
+      }
+    }
+  }
+
+  for (const thermo of spec.thermometers) {
+    for (let i = 0; i + 1 < thermo.cells.length; i++) {
+      const a = thermo.cells[i];
+      const b = thermo.cells[i + 1];
+      if ((grid[a] ?? 0) > 0 && (grid[b] ?? 0) > 0 && grid[a] >= grid[b]) {
+        diags.push({
+          code: "thermometer_violation",
+          message: `Thermometer ${thermo.id} violates strict increase (${grid[a]} >= ${grid[b]})`,
+          cell_indices: [a, b],
+          constraint_id: thermo.id,
+        });
+      }
+    }
+  }
+
+  for (const cage of spec.killer_cages) {
+    let sum = 0;
+    let filled = 0;
+    const seen = new Set<number>();
+    for (const c of cage.cells) {
+      const v = grid[c] ?? 0;
+      if (v > 0) {
+        filled++;
+        sum += v;
+        if (cage.distinct && seen.has(v)) {
+          diags.push({
+            code: "killer_duplicate",
+            message: `Killer cage ${cage.id} repeats ${v}`,
+            cell_indices: [...cage.cells],
+            constraint_id: cage.id,
+          });
+        }
+        seen.add(v);
+      }
+    }
+    if (sum > cage.target || (filled === cage.cells.length && sum !== cage.target)) {
+      diags.push({
+        code: "killer_sum_mismatch",
+        message: `Killer cage ${cage.id} sum ${sum} incompatible with target ${cage.target}`,
+        cell_indices: [...cage.cells],
+        constraint_id: cage.id,
+      });
+    }
+  }
+
+  return diags;
+}
+
+/**
+ * Enumerates all sorted combinations of `length` distinct digits in `1..size` summing to `target`.
+ */
+export function computeKillerCombinations(
+  size: number,
+  length: number,
+  target: number,
+  distinct = true
+): number[][] {
+  if (length <= 0 || length > 8 || size > 25) return [];
+  const results: number[][] = [];
+  const curr: number[] = [];
+
+  function dfs(startDigit: number, remLen: number, remSum: number) {
+    if (results.length >= 120) return;
+    if (remLen === 0) {
+      if (remSum === 0) results.push([...curr]);
+      return;
+    }
+    for (let d = startDigit; d <= size; d++) {
+      if (d > remSum) break;
+      curr.push(d);
+      dfs(distinct ? d + 1 : d, remLen - 1, remSum - d);
+      curr.pop();
+    }
+  }
+
+  dfs(1, length, target);
+  return results;
+}
