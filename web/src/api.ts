@@ -181,3 +181,91 @@ export async function saveSessionApi(session: SavedSession): Promise<void> {
     body: JSON.stringify(session),
   });
 }
+
+export interface RuleGraphAuditResponse {
+  graph: {
+    size: number;
+    cell_count: number;
+    houses: { id: number; label: string; kind: string; cells: number[]; is_full_alphabet: boolean }[];
+    inequality_edges: Record<string, unknown>[];
+    arithmetic_constraints: Record<string, unknown>[];
+  };
+  audit: {
+    valid: boolean;
+    house_count: number;
+    edge_count: number;
+    arithmetic_count: number;
+    min_houses_per_cell: number;
+    max_houses_per_cell: number;
+    issues: string[];
+  };
+  cost_estimate: {
+    grid_size: number;
+    open_cells: number;
+    estimated_dlx_columns: number;
+    estimated_dlx_rows: number;
+    estimated_dlx_bytes: number;
+    estimated_sat_vars: number;
+    estimated_sat_clauses: number;
+    estimated_sat_bytes: number;
+    exceeds_interactive_soft_limit: boolean;
+    advisory_notes: string[];
+  };
+}
+
+export async function inspectRuleGraphApi(spec: PuzzleSpec): Promise<RuleGraphAuditResponse> {
+  return requestJson("/api/v1/rule-graph", {
+    method: "POST",
+    body: JSON.stringify(spec),
+  });
+}
+
+export async function exportSvgServerApi(spec: PuzzleSpec, highlightCells: number[] = []): Promise<string> {
+  const res = await requestJson<{ svg: string }>("/api/v1/export-svg", {
+    method: "POST",
+    body: JSON.stringify({
+      spec,
+      options: {
+        cell_px: 52,
+        margin_px: 28,
+        show_coords: true,
+        show_diagonals: true,
+        highlight_cells: highlightCells,
+        solution_overlay: null,
+      },
+    }),
+  });
+  return res.svg;
+}
+
+export async function formatTextVariantsApi(spec: PuzzleSpec): Promise<{
+  sukaku: string;
+  simple_sudoku: string;
+}> {
+  return requestJson("/api/v1/format-text", {
+    method: "POST",
+    body: JSON.stringify(spec),
+  });
+}
+
+export async function parseSukakuApi(
+  text: string,
+  blockRows: number,
+  blockCols: number
+): Promise<{ spec: PuzzleSpec }> {
+  return requestJson("/api/v1/sukaku/parse", {
+    method: "POST",
+    body: JSON.stringify({ text, block_rows: blockRows, block_cols: blockCols }),
+  });
+}
+
+export async function parseSimpleSudokuApi(
+  text: string,
+  blockRows: number,
+  blockCols: number
+): Promise<PuzzleSpec> {
+  return requestJson("/api/v1/simple-sudoku/parse", {
+    method: "POST",
+    body: JSON.stringify({ text, block_rows: blockRows, block_cols: blockCols }),
+  });
+}
