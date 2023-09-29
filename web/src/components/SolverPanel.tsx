@@ -1,4 +1,5 @@
 import React, { useState } from "react";
+import { BenchmarkLab } from "./BenchmarkLab";
 import type {
   HeuristicComparisonRow,
   PuzzleSpec,
@@ -176,6 +177,11 @@ export const SolverPanel: React.FC<SolverPanelProps> = ({
       {heuristics.length > 0 && (
         <div className="table-wrap">
           <span className="group-label">Heuristic Comparison</span>
+          <BenchmarkLab
+            rows={heuristics}
+            busy={busy}
+            onRunComparison={onCompareHeuristics}
+          />
           <table className="bench-table">
             <thead>
               <tr>
