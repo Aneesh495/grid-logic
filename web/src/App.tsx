@@ -12,14 +12,21 @@ import {
   validateSpecApi,
   verifyCertificateApi,
 } from "./api";
+import { BoardToolbar } from "./components/BoardToolbar";
+import { ConstraintInspector } from "./components/ConstraintInspector";
 import { GeneratorPanel } from "./components/GeneratorPanel";
 import { GridBoard } from "./components/GridBoard";
 import { HistoryPanel } from "./components/HistoryPanel";
+import { KeyboardGuideModal } from "./components/KeyboardGuideModal";
 import { OcrModal } from "./components/OcrModal";
 import { RuleEditor } from "./components/RuleEditor";
+import { RuleGraphModal } from "./components/RuleGraphModal";
 import { SolverPanel } from "./components/SolverPanel";
+import { SvgExportModal } from "./components/SvgExportModal";
+import { SukakuCodecModal } from "./components/SukakuCodecModal";
 import { TutorPanel } from "./components/TutorPanel";
 import { createEmptySpec, labelToSymbol, symbolToLabel } from "./formats";
+import { computePencilMarks, findGridConflicts } from "./validation";
 import {
   BranchingHistory,
   createInitialHistory,
@@ -66,6 +73,11 @@ export const App: React.FC = () => {
   const [highContrast, setHighContrast] = useState(false);
   const [zoomScale, setZoomScale] = useState(1.0);
   const [showOcr, setShowOcr] = useState(false);
+  const [showRuleGraph, setShowRuleGraph] = useState(false);
+  const [showSvgExport, setShowSvgExport] = useState(false);
+  const [showSukakuModal, setShowSukakuModal] = useState(false);
+  const [showKeyboardHelp, setShowKeyboardHelp] = useState(false);
+  const [showConflicts, setShowConflicts] = useState(true);
 
   const [validation, setValidation] = useState<ValidationReport | null>(null);
   const [solveResp, setSolveResp] = useState<SolveApiResponse | null>(null);
@@ -418,6 +430,13 @@ export const App: React.FC = () => {
 
   const size = spec.dims.size;
   const keypadSymbols = Array.from({ length: Math.min(size, 25) }, (_, i) => i + 1);
+  const playConflicts = showConflicts ? findGridConflicts(spec, playGrid) : [];
+  const combinedDiagnostics = [
+    ...(validation?.diagnostics ?? []),
+    ...playConflicts,
+  ];
+  const filledCount = playGrid.filter((v) => v > 0).length;
+  const notesCount = notes.filter((n) => n.length > 0).length;
 
   return (
     <div className={`app-shell ${highContrast ? "hc-mode" : ""}`}>
@@ -472,6 +491,34 @@ export const App: React.FC = () => {
 
       <main className="lab-layout">
         <section className="board-column" aria-label="Interactive Sudoku Board">
+          <BoardToolbar
+            size={size}
+            filledCount={filledCount}
+            notesCount={notesCount}
+            showConflicts={showConflicts}
+            conflictCount={playConflicts.length}
+            onAutoFillNotes={() => {
+              const autoNotes = computePencilMarks(spec, playGrid);
+              commitState("Auto-fill pencil marks", spec, playGrid, autoNotes, eliminations);
+              setLiveStatus("Auto-filled peer-filtered candidate notes");
+            }}
+            onClearNotes={() => {
+              const emptyNotes = Array.from({ length: size * size }, () => []);
+              commitState("Clear all notes", spec, playGrid, emptyNotes, eliminations);
+              setLiveStatus("Cleared candidate notes");
+            }}
+            onResetPlayEntries={() => {
+              const emptyNotes = Array.from({ length: size * size }, () => []);
+              commitState("Reset to givens", spec, [...spec.givens], emptyNotes, []);
+              setLiveStatus("Reset player entries to puzzle givens");
+            }}
+            onToggleConflicts={() => setShowConflicts((v) => !v)}
+            onOpenRuleGraph={() => setShowRuleGraph(true)}
+            onOpenSvgExport={() => setShowSvgExport(true)}
+            onOpenSukakuModal={() => setShowSukakuModal(true)}
+            onOpenKeyboardHelp={() => setShowKeyboardHelp(true)}
+          />
+
           <GridBoard
             spec={spec}
             playGrid={playGrid}
@@ -480,7 +527,7 @@ export const App: React.FC = () => {
             notesMode={notesMode}
             toolMode={toolMode}
             activeDeduction={activeDeduction}
-            diagnostics={validation?.diagnostics ?? []}
+            diagnostics={combinedDiagnostics}
             draftCells={draftCells}
             highContrast={highContrast}
             zoomScale={zoomScale}
@@ -559,6 +606,8 @@ export const App: React.FC = () => {
                 onSelectStepForHighlight={setActiveDeduction}
               />
             )}
+
+            <ConstraintInspector spec={spec} selectedCell={selectedCell} />
 
             {activeTab === "solver" && (
               <SolverPanel
@@ -697,6 +746,32 @@ export const App: React.FC = () => {
           }}
           onClose={() => setShowOcr(false)}
         />
+      )}
+
+      {showRuleGraph && (
+        <RuleGraphModal spec={spec} onClose={() => setShowRuleGraph(false)} />
+      )}
+
+      {showSvgExport && (
+        <SvgExportModal
+          spec={spec}
+          playGrid={playGrid}
+          notes={notes}
+          onClose={() => setShowSvgExport(false)}
+        />
+      )}
+
+      {showSukakuModal && (
+        <SukakuCodecModal
+          spec={spec}
+          playGrid={playGrid}
+          onImportSpec={handleLoadSpec}
+          onClose={() => setShowSukakuModal(false)}
+        />
+      )}
+
+      {showKeyboardHelp && (
+        <KeyboardGuideModal onClose={() => setShowKeyboardHelp(false)} />
       )}
     </div>
   );

@@ -13,6 +13,13 @@ import {
   stepUndo,
 } from "../history";
 
+import { buildClientSvg } from "../svgGenerator";
+import {
+  computeKillerCombinations,
+  computePencilMarks,
+  findGridConflicts,
+} from "../validation";
+
 describe("Branching history and puzzle codecs", () => {
   it("supports branching undo, redo, and ancestor jump", () => {
     const spec = createEmptySpec(3, 3);
@@ -47,5 +54,32 @@ describe("Branching history and puzzle codecs", () => {
 
     const peers = getKnightPeers(9, 40); // center cell (4,4)
     expect(peers.size).toBe(8);
+  });
+
+  it("computes pencil marks, conflicts, killer combos, and SVG export", () => {
+    const base = createEmptySpec(2, 2);
+    base.givens[0] = 1;
+    base.givens[1] = 2;
+    const notes = computePencilMarks(base, base.givens);
+    expect(notes[2]).toEqual([3, 4]);
+
+    const bad = [...base.givens];
+    bad[2] = 1; // duplicates 1 in row 0
+    const conflicts = findGridConflicts(base, bad);
+    expect(conflicts.length).toBeGreaterThan(0);
+
+    const combos = computeKillerCombinations(9, 2, 17, true);
+    expect(combos).toEqual([[8, 9]]);
+
+    const svg = buildClientSvg(base, base.givens, notes, {
+      cellPx: 40,
+      marginPx: 20,
+      showCoords: true,
+      includePlayValues: true,
+      includeNotes: true,
+      theme: "light",
+    });
+    expect(svg.startsWith("<svg")).toBe(true);
+    expect(svg.includes("</svg>")).toBe(true);
   });
 });
