@@ -4,6 +4,7 @@
 pub mod bitset;
 pub mod budget;
 pub mod canonical;
+pub mod canonical_isomorphism;
 pub mod certificate;
 pub mod codec;
 pub mod coords;
@@ -23,6 +24,7 @@ pub mod validator;
 pub use bitset::CandidateSet;
 pub use budget::{BudgetGuard, CancellationToken, SolverBudget, TerminationReason};
 pub use canonical::{apply_d4_transform, canonical_puzzle_digest, canonicalize_puzzle, relabel_symbols_canonical};
+pub use canonical_isomorphism::{band_stack_given_profile, CanonicalDeduplicator, IsomorphismKey};
 pub use certificate::{
     CheckpointLabel, CountCertificate, ExistenceCertificate, ProofCoverage, ProofTrace,
     SolveStats, SolveStatus, SolverBackend, TraceCheckpoint, TypedCertificate,
