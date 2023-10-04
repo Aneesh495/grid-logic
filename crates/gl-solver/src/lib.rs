@@ -1,6 +1,7 @@
 //! `gl-solver`: Domain propagation, reversible trail, Dancing Links (DLX),
 //! built-in CDCL SAT solver, parameterized CP solver, and certificate orchestration.
 
+pub mod all_different_matching;
 pub mod cp;
 pub mod dlx;
 pub mod dlx_audit;
@@ -14,6 +15,7 @@ pub mod sat_rup;
 pub mod thermo_chain;
 pub mod trail;
 
+pub use all_different_matching::propagate_all_different_matching;
 pub use cp::{
     solve_cp, CpConfig, CpResult, RestartSchedule, ValueOrdering, VariableHeuristic,
 };
