@@ -7,6 +7,8 @@ use crate::basic::{
     find_naked_subset,
 };
 use crate::chains::{find_simple_coloring, find_x_chain, find_xy_chain};
+use crate::coloring_3d_medusa::find_3d_medusa;
+use crate::finned_swordfish::find_finned_swordfish;
 use crate::fish_wings::{find_basic_fish, find_w_wing, find_xy_wing, find_xyz_wing};
 use crate::killer_advanced::{find_killer_locked_digits, find_killer_two_house_innie};
 use crate::model::{
@@ -73,6 +75,8 @@ impl HumanTutor {
             .or_else(|| find_simple_coloring(board, graph, step_index))
             .or_else(|| find_basic_fish(board, graph, 4, step_index))
             .or_else(|| find_finned_x_wing(board, graph, step_index))
+            .or_else(|| find_finned_swordfish(board, graph, step_index))
+            .or_else(|| find_3d_medusa(board, graph, step_index))
             .or_else(|| find_x_chain(board, graph, step_index))
             .or_else(|| find_xy_chain(board, graph, step_index))
             .or_else(|| find_aic(board, graph, step_index))
