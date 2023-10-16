@@ -1,6 +1,7 @@
 //! HTTP server wiring API endpoints and static SPA assets for the Interactive Puzzle Lab.
 
 use crate::api::*;
+use crate::batch_api::*;
 use crate::extra_routes::*;
 use gl_core::{CancellationToken, PuzzleSpec};
 use gl_generator::GenerateConfig;
@@ -59,6 +60,7 @@ pub fn dispatch_request(mut req: Request, state: &AppState, static_dir: &Path) {
         let resp = match (method, url.as_str()) {
             (Method::Get, "/api/v1/health") => json_ok(&handle_health()),
             (Method::Get, "/api/v1/presets") => json_ok(&handle_presets()),
+            (Method::Get, "/api/v1/holdouts") => json_ok(&handle_list_holdouts()),
             (Method::Get, "/api/v1/sessions") => json_ok(&list_sessions(&state.session_dir)),
             (Method::Post, "/api/v1/sessions") => match serde_json::from_slice::<SavedSession>(&body) {
                 Ok(sess) => match save_session(&state.session_dir, &sess) {
@@ -167,6 +169,15 @@ pub fn dispatch_request(mut req: Request, state: &AppState, static_dir: &Path) {
             (Method::Post, "/api/v1/format-text") => {
                 match serde_json::from_slice::<PuzzleSpec>(&body) {
                     Ok(spec) => json_ok(&handle_format_text_variants(&spec)),
+                    Err(e) => json_error(400, &e.to_string()),
+                }
+            }
+            (Method::Post, "/api/v1/batch-solve") => {
+                match serde_json::from_slice::<BatchSolveRequest>(&body) {
+                    Ok(br) => match handle_batch_solve(state, br) {
+                        Ok(res) => json_ok(&res),
+                        Err(e) => json_error(400, &e),
+                    },
                     Err(e) => json_error(400, &e.to_string()),
                 }
             }
