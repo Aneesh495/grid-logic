@@ -259,6 +259,39 @@ export async function parseSukakuApi(
   });
 }
 
+export interface HoldoutFixture {
+  id: string;
+  title: string;
+  expectation: string;
+  attribution: string;
+  spec: PuzzleSpec;
+}
+
+export async function fetchHoldoutsApi(): Promise<HoldoutFixture[]> {
+  const res = await requestJson<{ fixtures: HoldoutFixture[] }>("/api/v1/holdouts");
+  return res.fixtures;
+}
+
+export interface BatchSolveResultItem {
+  id: string;
+  status: string;
+  elapsed_ms: number;
+  nodes: number;
+  conflicts: number;
+  all_verified: boolean;
+  solution?: number[] | null;
+}
+
+export async function batchSolveApi(
+  items: { id: string; spec: PuzzleSpec; strategy: SolverStrategy }[],
+  maxTimeMsPerItem = 2500
+): Promise<{ total: number; results: BatchSolveResultItem[] }> {
+  return requestJson("/api/v1/batch-solve", {
+    method: "POST",
+    body: JSON.stringify({ items, max_time_ms_per_item: maxTimeMsPerItem }),
+  });
+}
+
 export async function parseSimpleSudokuApi(
   text: string,
   blockRows: number,

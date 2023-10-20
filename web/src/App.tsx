@@ -17,8 +17,10 @@ import { ConstraintInspector } from "./components/ConstraintInspector";
 import { GeneratorPanel } from "./components/GeneratorPanel";
 import { GridBoard } from "./components/GridBoard";
 import { HistoryPanel } from "./components/HistoryPanel";
+import { HoldoutBrowserModal } from "./components/HoldoutBrowserModal";
 import { KeyboardGuideModal } from "./components/KeyboardGuideModal";
 import { OcrModal } from "./components/OcrModal";
+import { ProofInspectorModal } from "./components/ProofInspectorModal";
 import { RuleEditor } from "./components/RuleEditor";
 import { RuleGraphModal } from "./components/RuleGraphModal";
 import { SolverPanel } from "./components/SolverPanel";
@@ -77,6 +79,8 @@ export const App: React.FC = () => {
   const [showSvgExport, setShowSvgExport] = useState(false);
   const [showSukakuModal, setShowSukakuModal] = useState(false);
   const [showKeyboardHelp, setShowKeyboardHelp] = useState(false);
+  const [showHoldouts, setShowHoldouts] = useState(false);
+  const [showProofInspector, setShowProofInspector] = useState(false);
   const [showConflicts, setShowConflicts] = useState(true);
 
   const [validation, setValidation] = useState<ValidationReport | null>(null);
@@ -450,6 +454,20 @@ export const App: React.FC = () => {
           <button
             type="button"
             className="btn-secondary btn-sm"
+            onClick={() => setShowHoldouts(true)}
+          >
+            Holdout Library
+          </button>
+          <button
+            type="button"
+            className="btn-secondary btn-sm"
+            onClick={() => setShowProofInspector(true)}
+          >
+            Proof Trace
+          </button>
+          <button
+            type="button"
+            className="btn-secondary btn-sm"
             onClick={() => setShowOcr(true)}
           >
             OCR Image Import
@@ -772,6 +790,20 @@ export const App: React.FC = () => {
 
       {showKeyboardHelp && (
         <KeyboardGuideModal onClose={() => setShowKeyboardHelp(false)} />
+      )}
+
+      {showHoldouts && (
+        <HoldoutBrowserModal
+          onLoadHoldout={handleLoadSpec}
+          onClose={() => setShowHoldouts(false)}
+        />
+      )}
+
+      {showProofInspector && (
+        <ProofInspectorModal
+          solveResp={solveResp}
+          onClose={() => setShowProofInspector(false)}
+        />
       )}
     </div>
   );
