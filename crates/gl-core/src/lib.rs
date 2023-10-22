@@ -12,10 +12,12 @@ pub mod cost_model;
 pub mod equivalence;
 pub mod error;
 pub mod hodoku_codec;
+pub mod human_notation;
 pub mod notes_state;
 pub mod plugin;
 pub mod rng;
 pub mod rule_graph;
+pub mod rule_presets_builder;
 pub mod spec;
 pub mod svg_render;
 pub mod symmetry_group;
@@ -45,10 +47,14 @@ pub use hodoku_codec::{
     format_simple_sudoku, format_sukaku_candidates, migrate_spec_json, parse_sdm_collection,
     parse_simple_sudoku, parse_sukaku_candidates, SukakuState,
 };
+pub use human_notation::{
+    format_cell_coord, format_hodoku_eliminations, parse_cell_coord, render_ascii_grid, CoordStyle,
+};
 pub use notes_state::{BoardMarkup, CellColorTag};
 pub use plugin::{FormulationSupport, PluginMetadata, PluginRegistry, VariantPlugin};
 pub use rng::DeterministicRng;
 pub use rule_graph::{ArithmeticConstraint, CellMembership, House, HouseKind, InequalityEdge, RuleGraph};
+pub use rule_presets_builder::PuzzleBuilder;
 pub use spec::{
     hex_encode, ArrowConstraint, KillerCage, PuzzleOrigin, PuzzleSpec, Thermometer, VariantSet,
     SCHEMA_VERSION,
