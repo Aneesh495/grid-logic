@@ -2,10 +2,12 @@
 //! built-in CDCL SAT solver, parameterized CP solver, and certificate orchestration.
 
 pub mod all_different_matching;
+pub mod cdcl_rup_emitter;
 pub mod cp;
 pub mod dlx;
 pub mod dlx_audit;
 pub mod engine;
+pub mod killer_dp_exact;
 pub mod killer_sum;
 pub mod portfolio;
 pub mod propagator;
@@ -16,12 +18,14 @@ pub mod thermo_chain;
 pub mod trail;
 
 pub use all_different_matching::propagate_all_different_matching;
+pub use cdcl_rup_emitter::{solve_cnf_with_rup, SatWithRupOutcome};
 pub use cp::{
     solve_cp, CpConfig, CpResult, RestartSchedule, ValueOrdering, VariableHeuristic,
 };
 pub use dlx::{verify_exact_cover_equivalence, DlxResult, DlxSolver, ExactCoverColumn, ExactCoverMapping};
 pub use dlx_audit::{audit_exact_cover_bijection, build_and_audit_dlx, DlxMatrixDiagnostics};
 pub use engine::{EngineResponse, HeuristicComparisonRow, SolverEngine, SolverStrategy};
+pub use killer_dp_exact::propagate_arithmetic_exact_dp;
 pub use killer_sum::{derive_killer_residual_cages, DerivedSubCage};
 pub use portfolio::{cross_validate_backends, solve_portfolio, CrossBackendAgreement, PortfolioOutcome};
 pub use propagator::{propagate_to_fixpoint, PropOutcome};
