@@ -321,4 +321,18 @@ fn portfolio_cross_validation_and_rup_verification() {
         derived_clauses: vec![vec![]],
     };
     assert!(verify_rup_proof(&orig[..2], &bad_proof).is_err());
+
+    // Real UNSAT 4x4 puzzle proved via RUP resolution chain
+    let mut unsat = PuzzleSpec::new_classic(GridDims::rectangular(2, 2));
+    unsat.givens[0] = 1;
+    unsat.givens[1] = 2;
+    unsat.givens[7] = 3;
+    unsat.givens[11] = 4;
+    let g = RuleGraph::from_spec(&unsat);
+    let cnf = CnfFormula::encode(&unsat, &g).unwrap();
+    let mut guard = BudgetGuard::new(SolverBudget::default(), CancellationToken::new());
+    match solve_cnf_with_rup(&cnf, &mut guard) {
+        SatWithRupOutcome::Unsat { verified, .. } => assert!(verified),
+        other => panic!("expected verified RUP UNSAT, got {:?}", other),
+    }
 }
