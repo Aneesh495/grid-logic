@@ -10,9 +10,11 @@ pub mod difficulty_explain;
 pub mod engine;
 pub mod finned_swordfish;
 pub mod fish_wings;
+pub mod grouped_aic;
 pub mod killer_advanced;
 pub mod model;
 pub mod sue_de_coq;
+pub mod uniqueness_patterns;
 pub mod variants;
 
 pub use audit::replay_and_verify_tutor_steps;
