@@ -1,5 +1,6 @@
 //! `grid-logic` CLI entrypoint.
 
+mod booklet;
 mod commands;
 mod extra_cmds;
 
@@ -167,6 +168,23 @@ enum Commands {
         #[arg(long, default_value_t = 100)]
         count: usize,
     },
+    /// Generate a printable HTML/SVG puzzle booklet and CSV catalog.
+    ExportBooklet {
+        #[arg(long, default_value_t = 42)]
+        seed: u64,
+        #[arg(long, default_value_t = 6)]
+        count: usize,
+        #[arg(long, default_value_t = 3)]
+        block_rows: usize,
+        #[arg(long, default_value_t = 3)]
+        block_cols: usize,
+        #[arg(long, default_value = "classic")]
+        variants: String,
+        #[arg(long, default_value = "rot180")]
+        symmetry: String,
+        #[arg(long, default_value = "evidence/booklet")]
+        out_dir: PathBuf,
+    },
 }
 
 fn main() {
@@ -266,6 +284,23 @@ fn main() {
             block_cols,
         } => extra_cmds::cmd_audit_spec(&input, block_rows, block_cols),
         Commands::CrossCheck { seed, count } => extra_cmds::cmd_cross_check(seed, count),
+        Commands::ExportBooklet {
+            seed,
+            count,
+            block_rows,
+            block_cols,
+            variants,
+            symmetry,
+            out_dir,
+        } => booklet::cmd_export_booklet(
+            seed,
+            count,
+            block_rows,
+            block_cols,
+            &variants,
+            &symmetry,
+            &out_dir,
+        ),
     };
 
     match res {
