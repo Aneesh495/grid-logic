@@ -1,5 +1,6 @@
 //! `gl-verifier`: Independent direct rule checker, tiny oracle solver, and formal certificate verifier.
 
+pub mod diff_replay;
 pub mod direct_checker;
 pub mod exhaustive_audit;
 pub mod external_bundle;
@@ -8,6 +9,7 @@ pub mod proof_checker;
 pub mod tiny_solver;
 pub mod trace_replay;
 
+pub use diff_replay::{check_multi_certificate_consistency, MultiCertificateConsistency};
 pub use direct_checker::{DirectCheckResult, DirectChecker, DirectViolation};
 pub use exhaustive_audit::{verify_exhaustive_solution_set, ExhaustiveComparisonReport};
 pub use external_bundle::{
