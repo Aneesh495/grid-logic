@@ -1,5 +1,6 @@
 //! Independent evidence-bundle verifier and domain-specific semantic negative controls.
 
+use crate::adversarial::AdversarialGateReport;
 use crate::bundle::*;
 use gl_core::{
     read_verified_json, write_atomic_json, CheckpointLabel, ExistenceCertificate, ProofCoverage,
@@ -174,6 +175,16 @@ pub fn verify_evidence_bundle(
         }
     }
 
+    // 5b. Verify adversarial boundary & certificate report completeness
+    let adv_report: AdversarialGateReport =
+        read_verified_json(&bundle_dir.join("adversarial_report.json")).map_err(|e| e.to_string())?;
+    if adv_report.attempted == 0 || adv_report.failed > 0 || adv_report.passed != adv_report.attempted {
+        errors.push(format!(
+            "adversarial_report incomplete or failed: {}/{} passed ({} failed)",
+            adv_report.passed, adv_report.attempted, adv_report.failed
+        ));
+    }
+
     // 6. Execute 5 semantic negative controls if requested
     let negative_controls = if run_negative_controls {
         execute_semantic_negative_controls(bundle_dir, &demo, &holdouts)?
@@ -225,6 +236,7 @@ fn execute_semantic_negative_controls(
             "demo_bundle.json",
             "ocr_check.json",
             "perf_metrics.json",
+            "adversarial_report.json",
             "corpus/manifest.json",
             "corpus/corpus.jsonl",
         ] {
@@ -250,6 +262,7 @@ fn execute_semantic_negative_controls(
                 "demo_bundle.json",
                 "ocr_check.json",
                 "perf_metrics.json",
+                "adversarial_report.json",
             ],
         )?;
         if let Some(f) = mut_manifest_fn {
