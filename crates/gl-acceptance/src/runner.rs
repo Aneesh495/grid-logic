@@ -1,5 +1,6 @@
 //! Acceptance workload runner generating the complete evidence bundle across all gates.
 
+use crate::adversarial::run_adversarial_gate;
 use crate::bundle::*;
 use crate::perf_bench::run_perf_benchmarks;
 use gl_core::{
@@ -127,6 +128,19 @@ pub fn run_acceptance(
         status: if g5_failed == 0 { "passed" } else { "failed" }.into(),
     });
 
+    // Gate 6: Adversarial boundary dimensions, cancellation, validation, and malformed certificate rejections
+    let g6_t = Instant::now();
+    let (g6_attempted, g6_passed, g6_failed) = run_adversarial_gate(out_dir)?;
+    gates.push(GateRollup {
+        gate_id: "adversarial_boundaries_and_certificates".into(),
+        attempted: g6_attempted,
+        completed: g6_attempted,
+        passed: g6_passed,
+        failed: g6_failed,
+        elapsed_ms: g6_t.elapsed().as_millis() as u64,
+        status: if g6_failed == 0 { "passed" } else { "failed" }.into(),
+    });
+
     let files = build_file_entries(
         out_dir,
         &[
@@ -138,6 +152,7 @@ pub fn run_acceptance(
             "demo_bundle.json",
             "ocr_check.json",
             "perf_metrics.json",
+            "adversarial_report.json",
         ],
     )?;
 
