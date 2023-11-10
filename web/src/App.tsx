@@ -27,6 +27,8 @@ import { SolverPanel } from "./components/SolverPanel";
 import { SvgExportModal } from "./components/SvgExportModal";
 import { SukakuCodecModal } from "./components/SukakuCodecModal";
 import { TutorPanel } from "./components/TutorPanel";
+import { solveClientPuzzle, validateClientSpec } from "./clientSolver";
+import { nextClientTutorStep, solveClientTutor } from "./clientTutor";
 import { createEmptySpec, labelToSymbol, symbolToLabel } from "./formats";
 import { computePencilMarks, findGridConflicts } from "./validation";
 import {
@@ -126,7 +128,7 @@ export const App: React.FC = () => {
         if (active) setValidation(res.validation);
       })
       .catch(() => {
-        // Offline fallback keeps previous validation state
+        if (active) setValidation(validateClientSpec(spec));
       });
     return () => {
       active = false;
@@ -265,8 +267,26 @@ export const App: React.FC = () => {
         setBifurcation(res.bifurcation);
         setLiveStatus(`Bifurcation required at ${res.bifurcation.cell_label}`);
       }
-    } catch (e) {
-      setLiveStatus(`Tutor request failed: ${e instanceof Error ? e.message : String(e)}`);
+    } catch {
+      const offline = nextClientTutorStep({
+        spec,
+        currentGrid: playGrid,
+        userEliminations: eliminations,
+        stepIndex: deductionHistory.length + 1,
+      });
+      if (!offline.valid) {
+        setLiveStatus(`Offline tutor error: ${offline.error}`);
+      } else if (offline.solved) {
+        setActiveDeduction(null);
+        setLiveStatus("Puzzle is already solved (offline tutor).");
+      } else if (offline.step) {
+        setActiveDeduction(offline.step);
+        setLiveStatus(`Offline tutor found ${offline.step.technique}: ${offline.step.explanation}`);
+      } else if (offline.bifurcation) {
+        setActiveDeduction(null);
+        setBifurcation(offline.bifurcation);
+        setLiveStatus(`Offline bifurcation required at ${offline.bifurcation.cell_label}`);
+      }
     } finally {
       setBusy(false);
     }
@@ -372,8 +392,12 @@ export const App: React.FC = () => {
       });
       setSolveResp(res);
       setLiveStatus(`Solver status: ${res.status} (${res.elapsed_ms} ms)`);
-    } catch (e) {
-      setLiveStatus(`Solve error: ${e instanceof Error ? e.message : String(e)}`);
+    } catch {
+      const offlineRes = solveClientPuzzle(spec, { limit, maxTimeMs });
+      setSolveResp(offlineRes);
+      setLiveStatus(
+        `Offline solver status: ${offlineRes.status} (${offlineRes.elapsed_ms} ms)`
+      );
     } finally {
       setBusy(false);
       setActiveReqId(null);
@@ -616,9 +640,12 @@ export const App: React.FC = () => {
                       setBifurcation(rep.bifurcation ?? null);
                       setLiveStatus(`Human tutor status: ${rep.status}`);
                     })
-                    .catch((e) =>
-                      setLiveStatus(`Human solve error: ${e instanceof Error ? e.message : String(e)}`)
-                    )
+                    .catch(() => {
+                      const offlineRep = solveClientTutor(spec);
+                      setTutorReport(offlineRep);
+                      setBifurcation(offlineRep.bifurcation ?? null);
+                      setLiveStatus(`Offline human tutor status: ${offlineRep.status}`);
+                    })
                     .finally(() => setBusy(false));
                 }}
                 onSelectStepForHighlight={setActiveDeduction}

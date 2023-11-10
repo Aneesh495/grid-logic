@@ -13,6 +13,8 @@ import {
   stepUndo,
 } from "../history";
 
+import { solveClientPuzzle, validateClientSpec, verifyClientSolution } from "../clientSolver";
+import { nextClientTutorStep, solveClientTutor } from "../clientTutor";
 import { buildClientSvg } from "../svgGenerator";
 import {
   computeKillerCombinations,
@@ -81,5 +83,41 @@ describe("Branching history and puzzle codecs", () => {
     });
     expect(svg.startsWith("<svg")).toBe(true);
     expect(svg.includes("</svg>")).toBe(true);
+  });
+
+  it("solves unique puzzles offline, detects invalid specs, and explains human deductions", () => {
+    const spec = createEmptySpec(2, 2);
+    spec.givens = [
+      1, 0, 0, 4,
+      0, 4, 1, 0,
+      2, 3, 0, 0,
+      0, 0, 2, 3,
+    ];
+    expect(validateClientSpec(spec).valid).toBe(true);
+    const solved = solveClientPuzzle(spec, { limit: 2 });
+    expect(solved.status).toBe("unique");
+    expect(solved.verifier_verdicts[0]?.accepted).toBe(true);
+    const sol = solved.certificates[0]?.solution;
+    expect(sol).toBeDefined();
+    expect(verifyClientSolution(spec, sol!).accepted).toBe(true);
+
+    const step = nextClientTutorStep({
+      spec,
+      currentGrid: spec.givens,
+      userEliminations: [],
+      stepIndex: 1,
+    });
+    expect(step.valid).toBe(true);
+    expect(step.step).not.toBeNull();
+
+    const fullTutor = solveClientTutor(spec);
+    expect(fullTutor.status).toBe("solved");
+    expect(fullTutor.remaining_unassigned).toBe(0);
+
+    const broken = createEmptySpec(2, 2);
+    broken.givens[0] = 1;
+    broken.givens[1] = 1;
+    expect(validateClientSpec(broken).valid).toBe(false);
+    expect(solveClientPuzzle(broken).status).toBe("invalid_spec");
   });
 });
