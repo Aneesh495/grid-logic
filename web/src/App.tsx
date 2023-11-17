@@ -13,12 +13,17 @@ import {
   verifyCertificateApi,
 } from "./api";
 import { BoardToolbar } from "./components/BoardToolbar";
+import { BookletExportModal } from "./components/BookletExportModal";
 import { ConstraintInspector } from "./components/ConstraintInspector";
+import { CorpusExplorerModal } from "./components/CorpusExplorerModal";
+import { DiagnosticAuditPanel } from "./components/DiagnosticAuditPanel";
+import { DifficultyBreakdownModal } from "./components/DifficultyBreakdownModal";
 import { GeneratorPanel } from "./components/GeneratorPanel";
 import { GridBoard } from "./components/GridBoard";
 import { HistoryPanel } from "./components/HistoryPanel";
 import { HoldoutBrowserModal } from "./components/HoldoutBrowserModal";
 import { KeyboardGuideModal } from "./components/KeyboardGuideModal";
+import { KillerCageWizardModal } from "./components/KillerCageWizardModal";
 import { OcrModal } from "./components/OcrModal";
 import { ProofInspectorModal } from "./components/ProofInspectorModal";
 import { RuleEditor } from "./components/RuleEditor";
@@ -27,6 +32,7 @@ import { SolverPanel } from "./components/SolverPanel";
 import { SvgExportModal } from "./components/SvgExportModal";
 import { SukakuCodecModal } from "./components/SukakuCodecModal";
 import { TutorPanel } from "./components/TutorPanel";
+import { VariantGuideModal } from "./components/VariantGuideModal";
 import { solveClientPuzzle, validateClientSpec } from "./clientSolver";
 import { nextClientTutorStep, solveClientTutor } from "./clientTutor";
 import { createEmptySpec, labelToSymbol, symbolToLabel } from "./formats";
@@ -83,6 +89,11 @@ export const App: React.FC = () => {
   const [showKeyboardHelp, setShowKeyboardHelp] = useState(false);
   const [showHoldouts, setShowHoldouts] = useState(false);
   const [showProofInspector, setShowProofInspector] = useState(false);
+  const [showBooklet, setShowBooklet] = useState(false);
+  const [showVariantGuide, setShowVariantGuide] = useState(false);
+  const [showDifficulty, setShowDifficulty] = useState(false);
+  const [showCorpusExplorer, setShowCorpusExplorer] = useState(false);
+  const [showKillerWizard, setShowKillerWizard] = useState(false);
   const [showConflicts, setShowConflicts] = useState(true);
 
   const [validation, setValidation] = useState<ValidationReport | null>(null);
@@ -239,6 +250,27 @@ export const App: React.FC = () => {
         setDraftCells((prev) =>
           prev.includes(cellIdx) ? prev.filter((c) => c !== cellIdx) : [...prev, cellIdx]
         );
+      }
+    },
+    [toolMode, spec, jigsawBrush, playGrid, notes, eliminations, commitState]
+  );
+
+  const handleDragAddCell = useCallback(
+    (cellIdx: number) => {
+      setSelectedCell(cellIdx);
+      if (toolMode === "jigsaw" && spec.dims.layout.kind === "jigsaw") {
+        const nextSpec = structuredClone(spec);
+        if (nextSpec.dims.layout.kind === "jigsaw") {
+          nextSpec.dims.layout.regions[cellIdx] = jigsawBrush;
+        }
+        commitState(`Paint Jigsaw R${jigsawBrush + 1}`, nextSpec, playGrid, notes, eliminations);
+      } else if (
+        toolMode === "killer" ||
+        toolMode === "thermo" ||
+        toolMode === "arrow_bulb" ||
+        toolMode === "arrow_shaft"
+      ) {
+        setDraftCells((prev) => (prev.includes(cellIdx) ? prev : [...prev, cellIdx]));
       }
     },
     [toolMode, spec, jigsawBrush, playGrid, notes, eliminations, commitState]
@@ -485,6 +517,34 @@ export const App: React.FC = () => {
           <button
             type="button"
             className="btn-secondary btn-sm"
+            onClick={() => setShowVariantGuide(true)}
+          >
+            Variant Guide
+          </button>
+          <button
+            type="button"
+            className="btn-secondary btn-sm"
+            onClick={() => setShowDifficulty(true)}
+          >
+            Difficulty
+          </button>
+          <button
+            type="button"
+            className="btn-secondary btn-sm"
+            onClick={() => setShowCorpusExplorer(true)}
+          >
+            Corpus Explorer
+          </button>
+          <button
+            type="button"
+            className="btn-secondary btn-sm"
+            onClick={() => setShowBooklet(true)}
+          >
+            Booklet
+          </button>
+          <button
+            type="button"
+            className="btn-secondary btn-sm"
             onClick={() => setShowProofInspector(true)}
           >
             Proof Trace
@@ -574,6 +634,7 @@ export const App: React.FC = () => {
             highContrast={highContrast}
             zoomScale={zoomScale}
             onSelectCell={handleSelectCell}
+            onDragAddCell={handleDragAddCell}
             onCellKeyDown={handleCellKeyDown}
           />
 
@@ -653,6 +714,25 @@ export const App: React.FC = () => {
             )}
 
             <ConstraintInspector spec={spec} selectedCell={selectedCell} />
+
+            <DiagnosticAuditPanel
+              spec={spec}
+              playGrid={playGrid}
+              selectedCell={selectedCell}
+              onSelectCell={setSelectedCell}
+            />
+
+            {toolMode === "killer" && (
+              <div style={{ marginBottom: 8 }}>
+                <button
+                  type="button"
+                  className="btn-secondary btn-sm"
+                  onClick={() => setShowKillerWizard(true)}
+                >
+                  Open Symmetric Killer Cage Wizard
+                </button>
+              </div>
+            )}
 
             {activeTab === "solver" && (
               <SolverPanel
@@ -830,6 +910,62 @@ export const App: React.FC = () => {
         <ProofInspectorModal
           solveResp={solveResp}
           onClose={() => setShowProofInspector(false)}
+        />
+      )}
+
+      {showBooklet && (
+        <BookletExportModal
+          spec={spec}
+          playGrid={playGrid}
+          presets={presets}
+          onClose={() => setShowBooklet(false)}
+        />
+      )}
+
+      {showVariantGuide && (
+        <VariantGuideModal
+          activeVariants={spec.variants}
+          onLoadMiniExample={(variantKey) => {
+            const match = presets.find((p) => p.spec.variants[variantKey]);
+            if (match) {
+              handleLoadSpec(match.spec, match.title);
+            } else {
+              const demo = createEmptySpec(2, 2, variantKey === "jigsaw");
+              demo.variants[variantKey] = true;
+              handleLoadSpec(demo, `Sample ${variantKey}`);
+            }
+          }}
+          onClose={() => setShowVariantGuide(false)}
+        />
+      )}
+
+      {showDifficulty && (
+        <DifficultyBreakdownModal
+          spec={spec}
+          tutorReport={tutorReport}
+          onClose={() => setShowDifficulty(false)}
+        />
+      )}
+
+      {showCorpusExplorer && (
+        <CorpusExplorerModal
+          onLoadSpec={handleLoadSpec}
+          onClose={() => setShowCorpusExplorer(false)}
+        />
+      )}
+
+      {showKillerWizard && (
+        <KillerCageWizardModal
+          spec={spec}
+          draftCells={draftCells}
+          onAddCages={(cages, label) => {
+            const next = structuredClone(spec);
+            next.variants.killer = true;
+            next.killer_cages.push(...cages);
+            setDraftCells([]);
+            commitState(label, next, playGrid, notes, eliminations);
+          }}
+          onClose={() => setShowKillerWizard(false)}
         />
       )}
     </div>
