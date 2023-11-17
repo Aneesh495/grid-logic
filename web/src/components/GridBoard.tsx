@@ -1,4 +1,4 @@
-import React, { useMemo } from "react";
+import React, { useEffect, useMemo, useState } from "react";
 import { getKnightPeers, getRegionOfCell, symbolToLabel } from "../formats";
 import type { DeductionStep, EditorToolMode, PuzzleSpec, ValidationDiagnostic } from "../types";
 
@@ -15,6 +15,7 @@ interface GridBoardProps {
   highContrast: boolean;
   zoomScale: number;
   onSelectCell: (cellIndex: number) => void;
+  onDragAddCell?: (cellIndex: number) => void;
   onCellKeyDown: (e: React.KeyboardEvent, cellIndex: number) => void;
 }
 
@@ -42,8 +43,22 @@ export const GridBoard: React.FC<GridBoardProps> = ({
   highContrast,
   zoomScale,
   onSelectCell,
+  onDragAddCell,
   onCellKeyDown,
 }) => {
+  const [isPointerDragging, setIsPointerDragging] = useState(false);
+  const isDrawingMode =
+    toolMode === "jigsaw" ||
+    toolMode === "killer" ||
+    toolMode === "thermo" ||
+    toolMode === "arrow_bulb" ||
+    toolMode === "arrow_shaft";
+
+  useEffect(() => {
+    const stopDrag = () => setIsPointerDragging(false);
+    window.addEventListener("pointerup", stopDrag);
+    return () => window.removeEventListener("pointerup", stopDrag);
+  }, []);
   const size = spec.dims.size;
   const totalCells = size * size;
   const cellPx = Math.max(24, Math.round((size <= 9 ? 54 : size <= 16 ? 38 : 28) * zoomScale));
@@ -357,6 +372,17 @@ export const GridBoard: React.FC<GridBoardProps> = ({
                     borderRightColor: rightThick ? "#1e293b" : "#cbd5e1",
                   }}
                   onClick={() => onSelectCell(idx)}
+                  onPointerDown={() => {
+                    if (isDrawingMode) {
+                      setIsPointerDragging(true);
+                      onDragAddCell?.(idx);
+                    }
+                  }}
+                  onPointerEnter={() => {
+                    if (isPointerDragging && isDrawingMode) {
+                      onDragAddCell?.(idx);
+                    }
+                  }}
                   onKeyDown={(e) => onCellKeyDown(e, idx)}
                 >
                   {showCageSum && cageInfo && (
