@@ -5,6 +5,7 @@ pub mod bitset;
 pub mod budget;
 pub mod canonical;
 pub mod canonical_isomorphism;
+pub mod canonical_transform;
 pub mod certificate;
 pub mod codec;
 pub mod coords;
@@ -27,6 +28,11 @@ pub use bitset::CandidateSet;
 pub use budget::{BudgetGuard, CancellationToken, SolverBudget, TerminationReason};
 pub use canonical::{apply_d4_transform, canonical_puzzle_digest, canonicalize_puzzle, relabel_symbols_canonical};
 pub use canonical_isomorphism::{band_stack_given_profile, CanonicalDeduplicator, IsomorphismKey};
+pub use canonical_transform::{
+    analyze_dihedral_orbits, apply_transform_mapping, audit_transform_preservation,
+    build_band_stack_permutation, build_d4_mapping, build_symbol_relabel_mapping,
+    canonical_band_stack_key, DihedralOrbitProfile, TransformInvariantAudit, TransformMapping,
+};
 pub use certificate::{
     CheckpointLabel, CountCertificate, ExistenceCertificate, ProofCoverage, ProofTrace,
     SolveStats, SolveStatus, SolverBackend, TraceCheckpoint, TypedCertificate,
