@@ -11,6 +11,7 @@ pub mod killer_dp_exact;
 pub mod killer_sum;
 pub mod portfolio;
 pub mod propagator;
+pub mod restarts_analysis;
 pub mod sat;
 pub mod sat_audit;
 pub mod sat_rup;
@@ -29,6 +30,10 @@ pub use killer_dp_exact::propagate_arithmetic_exact_dp;
 pub use killer_sum::{derive_killer_residual_cages, DerivedSubCage};
 pub use portfolio::{cross_validate_backends, solve_portfolio, CrossBackendAgreement, PortfolioOutcome};
 pub use propagator::{propagate_to_fixpoint, PropOutcome};
+pub use restarts_analysis::{
+    analyze_proof_trace, luby_multiplier, recommend_search_profile, AdaptiveSearchRecommendation,
+    ConflictClauseStats, DepthTelemetryBucket, GlucoseEmaRestartController, TraceSearchAnalytics,
+};
 pub use sat::{verify_sat_equivalence, CdclSolver, CnfFormula, Lit, SatMapping, SatResult};
 pub use sat_audit::{audit_cnf_formula, format_dimacs_cnf, CnfAuditReport};
 pub use sat_rup::{dimacs_to_lit, lit_to_dimacs, verify_rup_proof, RupProof};
