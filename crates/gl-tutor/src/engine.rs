@@ -11,6 +11,9 @@ use crate::coloring_3d_medusa::find_3d_medusa;
 use crate::finned_swordfish::find_finned_swordfish;
 use crate::fish_wings::{find_basic_fish, find_w_wing, find_xy_wing, find_xyz_wing};
 use crate::grouped_aic::find_empty_rectangle;
+use crate::hidden_fish_wings::{
+    find_remote_pairs, find_sashimi_x_wing, find_skyscraper, find_two_string_kite,
+};
 use crate::killer_advanced::{find_killer_locked_digits, find_killer_two_house_innie};
 use crate::model::{
     BifurcationAdvice, DeductionStep, TechniqueKind, TechniqueTier, TutorBoard, TutorStatus,
@@ -76,8 +79,12 @@ impl HumanTutor {
             .or_else(|| find_simple_coloring(board, graph, step_index))
             .or_else(|| find_basic_fish(board, graph, 4, step_index))
             .or_else(|| find_finned_x_wing(board, graph, step_index))
+            .or_else(|| find_sashimi_x_wing(board, graph, step_index))
             .or_else(|| find_finned_swordfish(board, graph, step_index))
+            .or_else(|| find_skyscraper(board, graph, step_index))
+            .or_else(|| find_two_string_kite(board, graph, step_index))
             .or_else(|| find_empty_rectangle(board, graph, step_index))
+            .or_else(|| find_remote_pairs(board, graph, step_index))
             .or_else(|| find_3d_medusa(board, graph, step_index))
             .or_else(|| find_x_chain(board, graph, step_index))
             .or_else(|| find_xy_chain(board, graph, step_index))
