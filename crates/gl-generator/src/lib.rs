@@ -3,6 +3,7 @@
 pub mod builder;
 pub mod calibration_stats;
 pub mod corpus;
+pub mod corpus_dedup;
 pub mod difficulty;
 pub mod holdouts;
 pub mod puzzles_catalog;
@@ -16,6 +17,9 @@ pub use calibration_stats::{summarize_calibration, CalibrationSummary};
 pub use corpus::{
     default_5000_corpus_plan, generate_verified_corpus, CorpusEntrySummary, CorpusManifest,
     CorpusSliceSpec,
+};
+pub use corpus_dedup::{
+    audit_batch_diversity, generate_deduplicated_batch, CorpusDedupIndex, CorpusDiversityReport,
 };
 pub use difficulty::{calibrate_difficulty, DifficultyAssessment, DifficultyBand};
 pub use holdouts::{
