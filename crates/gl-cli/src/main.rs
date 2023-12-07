@@ -3,6 +3,7 @@
 mod booklet;
 mod commands;
 mod extra_cmds;
+mod tui_render;
 
 use clap::{Parser, Subcommand};
 use std::path::PathBuf;
@@ -185,6 +186,19 @@ enum Commands {
         #[arg(long, default_value = "evidence/booklet")]
         out_dir: PathBuf,
     },
+    /// Render a puzzle board, active constraints, and human deduction summary in the terminal.
+    RenderBoard {
+        #[arg(long)]
+        input: String,
+        #[arg(long, default_value_t = 3)]
+        block_rows: usize,
+        #[arg(long, default_value_t = 3)]
+        block_cols: usize,
+        #[arg(long, default_value_t = false)]
+        with_tutor: bool,
+        #[arg(long, default_value_t = false)]
+        with_solve: bool,
+    },
 }
 
 fn main() {
@@ -301,6 +315,13 @@ fn main() {
             &symmetry,
             &out_dir,
         ),
+        Commands::RenderBoard {
+            input,
+            block_rows,
+            block_cols,
+            with_tutor,
+            with_solve,
+        } => extra_cmds::cmd_render_board(&input, block_rows, block_cols, with_tutor, with_solve),
     };
 
     match res {
