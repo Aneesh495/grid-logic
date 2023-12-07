@@ -80,3 +80,55 @@ pub fn cmd_cross_check(seed: u64, count: usize) -> Result<i32, String> {
     println!("{}", serde_json::to_string_pretty(&summary).map_err(|e| e.to_string())?);
     Ok(if failed == 0 { 0 } else { 1 })
 }
+
+pub fn cmd_render_board(
+    input: &str,
+    block_rows: usize,
+    block_cols: usize,
+    with_tutor: bool,
+    with_solve: bool,
+) -> Result<i32, String> {
+    let spec = load_puzzle_input(input, block_rows, block_cols)?;
+    println!("{}", crate::tui_render::format_spec_header(&spec));
+    println!("{}", crate::tui_render::render_unicode_board(&spec, &spec.givens));
+    if with_tutor {
+        let rep = gl_tutor::HumanTutor::solve_human(&spec, 200)?;
+        println!("{}", crate::tui_render::format_tutor_trace_summary(&rep, 12));
+        if let Some(first) = rep.steps.first() {
+            println!("{}", crate::tui_render::format_single_step_detail(first, spec.dims.size));
+        }
+    }
+    if with_solve {
+        let resp = gl_solver::SolverEngine::solve_and_prove_uniqueness(
+            &spec,
+            gl_solver::SolverStrategy::Auto,
+            SolverBudget::interactive(),
+            gl_core::CancellationToken::new(),
+        );
+        let verdicts: Vec<_> = resp
+            .certificates
+            .iter()
+            .map(|c| gl_verifier::CertificateVerifier::verify(&spec, c, 100_000))
+            .collect();
+        println!(
+            "{}",
+            crate::tui_render::format_solve_outcome_summary(
+                resp.status,
+                &resp.stats,
+                &resp.certificates,
+                &verdicts,
+            )
+        );
+        if let Some(sol) = resp.certificates.iter().find_map(|c| match c {
+            gl_core::TypedCertificate::Uniqueness(u) => Some(&u.solution),
+            gl_core::TypedCertificate::Existence(e) => Some(&e.solution),
+            _ => None,
+        }) {
+            let direct = gl_verifier::DirectChecker::check_solution(&spec, sol);
+            println!("{}", crate::tui_render::format_direct_check_report(&direct));
+        }
+        let rows = gl_solver::SolverEngine::compare_heuristics(&spec, SolverBudget::interactive());
+        println!("{}", crate::tui_render::format_heuristic_table(&rows));
+    }
+    Ok(0)
+}
