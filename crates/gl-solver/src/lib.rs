@@ -3,6 +3,7 @@
 
 pub mod all_different_matching;
 pub mod cdcl_rup_emitter;
+pub mod cnf_cardinality;
 pub mod cp;
 pub mod dlx;
 pub mod dlx_audit;
@@ -20,6 +21,9 @@ pub mod trail;
 
 pub use all_different_matching::propagate_all_different_matching;
 pub use cdcl_rup_emitter::{solve_cnf_with_rup, SatWithRupOutcome};
+pub use cnf_cardinality::{
+    evaluate_cnf_clauses, CardinalityCnfBuilder, CnfBuilderStats,
+};
 pub use cp::{
     solve_cp, CpConfig, CpResult, RestartSchedule, ValueOrdering, VariableHeuristic,
 };
