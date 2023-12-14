@@ -14,6 +14,7 @@ pub mod equivalence;
 pub mod error;
 pub mod hodoku_codec;
 pub mod human_notation;
+pub mod human_profile;
 pub mod notes_state;
 pub mod plugin;
 pub mod rng;
@@ -55,6 +56,11 @@ pub use hodoku_codec::{
 };
 pub use human_notation::{
     format_cell_coord, format_hodoku_eliminations, parse_cell_coord, render_ascii_grid, CoordStyle,
+};
+pub use human_profile::{
+    build_variant_compatibility_matrix, format_validation_summary_markdown,
+    inspect_variant_set_interactions, summarize_puzzle_profile, CompatibilityLevel,
+    PuzzleProfileSummary, VariantInteractionEntry,
 };
 pub use notes_state::{BoardMarkup, CellColorTag};
 pub use plugin::{FormulationSupport, PluginMetadata, PluginRegistry, VariantPlugin};
