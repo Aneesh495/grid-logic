@@ -36,6 +36,7 @@ import { VariantGuideModal } from "./components/VariantGuideModal";
 import { solveClientPuzzle, validateClientSpec } from "./clientSolver";
 import { nextClientTutorStep, solveClientTutor } from "./clientTutor";
 import { createEmptySpec, labelToSymbol, symbolToLabel } from "./formats";
+import { OFFLINE_BUILTIN_PRESETS } from "./puzzlePresets";
 import { computePencilMarks, findGridConflicts } from "./validation";
 import {
   BranchingHistory,
@@ -72,7 +73,7 @@ export const App: React.FC = () => {
   const notes = activeNode.notes;
   const eliminations = activeNode.eliminations;
 
-  const [presets, setPresets] = useState<PuzzlePreset[]>([]);
+  const [presets, setPresets] = useState<PuzzlePreset[]>(OFFLINE_BUILTIN_PRESETS);
   const [savedSessions, setSavedSessions] = useState<SavedSession[]>([]);
   const [selectedCell, setSelectedCell] = useState(0);
   const [notesMode, setNotesMode] = useState(false);
@@ -110,13 +111,19 @@ export const App: React.FC = () => {
   useEffect(() => {
     void fetchPresets()
       .then((list) => {
-        setPresets(list);
         if (list.length > 0) {
+          setPresets(list);
           setHistory(createInitialHistory(list[0].spec, list[0].title));
           setLiveStatus(`Loaded preset: ${list[0].title}`);
         }
       })
-      .catch(() => setLiveStatus("Running in offline mode (backend unreachable)"));
+      .catch(() => {
+        setPresets(OFFLINE_BUILTIN_PRESETS);
+        setHistory(
+          createInitialHistory(OFFLINE_BUILTIN_PRESETS[0].spec, OFFLINE_BUILTIN_PRESETS[0].title)
+        );
+        setLiveStatus("Loaded offline preset library (backend unreachable)");
+      });
 
     void listSessionsApi()
       .then(setSavedSessions)
