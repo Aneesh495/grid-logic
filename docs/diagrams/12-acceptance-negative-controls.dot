@@ -1,0 +1,13 @@
+digraph AcceptanceNegativeControls {
+  rankdir=TB;
+  graph [fontname="Helvetica", fontsize=11, labelloc="t", label="Acceptance Bundle Execution and Strict Semantic Negative Controls"];
+  node [shape=box, style="rounded,filled", fontname="Helvetica", fontsize=10, fillcolor="#f8fafc", color="#334155"];
+
+  Runner [label="gl-acceptance run\n1. Variant Semantics & Validation\n2. 10k Cross-Check + Cancel\n3. Curated Holdouts\n4. 5,015 Verified Corpus\n5. Integrated Demo + OCR + Perf\n6. Adversarial Boundaries & Malformed Certs", fillcolor="#dbeafe"];
+  Bundle [label="Evidence Bundle\nbundle_manifest.json (SHA-256 + bytes)", fillcolor="#fef3c7"];
+  Verifier [label="gl-acceptance verify\nRe-verifies SHA-256, Holdout Certs,\nCorpus DirectChecker Replay (No Generator Exec)", fillcolor="#dcfce7"];
+  Neg [label="5 Re-Hashed Semantic Negative Controls\nMutated Solution / Flip Unique / Bad Step /\nFake Unsat / Broken Cross-Check", fillcolor="#fee2e2"];
+  Pass [label="All 5 Tampered Bundles REJECTED\nClean Bundle ACCEPTED", fillcolor="#e0f2fe"];
+
+  Runner -> Bundle -> Verifier -> Neg -> Pass;
+}

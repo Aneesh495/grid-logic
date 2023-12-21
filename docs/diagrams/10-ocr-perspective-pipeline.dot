@@ -1,0 +1,14 @@
+digraph OcrPerspectivePipeline {
+  rankdir=LR;
+  graph [fontname="Helvetica", fontsize=11, labelloc="t", label="OCR Image Import and Editable Confidence Pipeline"];
+  node [shape=box, style="rounded,filled", fontname="Helvetica", fontsize=10, fillcolor="#f8fafc", color="#334155"];
+
+  Img [label="PNG / PGM / PPM\nLumaImage Decode", fillcolor="#dbeafe"];
+  Skew [label="Optional GridQuad\nPerspective Warp & Deskew", fillcolor="#e0f2fe"];
+  Bin [label="Adaptive Otsu / Sauvola\nBinarization & Quality Metrics", fillcolor="#fef3c7"];
+  Mesh [label="Projection Peak Cuts\nAlignedGridMesh Cell Crop", fillcolor="#dcfce7"];
+  Match [label="16x16 Normalized Glyph\nTemplate Correlation + Crossings", fillcolor="#f3e8ff"];
+  UI [label="OcrImportResult\nPer-Cell Confidence Review\nLow < 0.70 Highlighted", fillcolor="#fee2e2"];
+
+  Img -> Skew -> Bin -> Mesh -> Match -> UI;
+}

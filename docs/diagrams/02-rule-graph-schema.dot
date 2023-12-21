@@ -1,0 +1,16 @@
+digraph RuleGraphSchema {
+  rankdir=TB;
+  graph [fontname="Helvetica", fontsize=11, labelloc="t", label="Canonical Specification Validation and Rule Graph Compilation"];
+  node [shape=box, style="rounded,filled", fontname="Helvetica", fontsize=10, fillcolor="#f8fafc", color="#334155"];
+
+  Spec [label="PuzzleSpec\n(dims, variants, givens,\nkiller_cages, thermometers, arrows)", fillcolor="#dbeafe"];
+  Val [label="validate_puzzle_spec\n(profile bounds, connectivity,\noverlap, arithmetic range)", fillcolor="#fef3c7"];
+  Err [label="ValidationReport\n(ValidationCode diagnostics)", fillcolor="#fee2e2"];
+  RuleGraphNode [label="RuleGraph::from_spec\n- Houses (Row/Col/Block/Jigsaw/Diag)\n- InequalityEdges (AntiKnight/StrictLess)\n- ArithmeticConstraints (Killer/Arrow)", fillcolor="#dcfce7"];
+  Targets [label="Backend Compilers\n(DLX Matrix / SAT CNF / CP Trail / DirectChecker)", fillcolor="#ede9fe"];
+
+  Spec -> Val;
+  Val -> Err [label="invalid"];
+  Val -> RuleGraphNode [label="valid"];
+  RuleGraphNode -> Targets;
+}

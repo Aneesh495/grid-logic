@@ -1,0 +1,25 @@
+digraph CpRestartStateMachine {
+  rankdir=TB;
+  graph [fontname="Helvetica", fontsize=11, labelloc="t", label="Parameterized CP Trail Solver Search and Restart State Machine"];
+  node [shape=box, style="rounded,filled", fontname="Helvetica", fontsize=10, fillcolor="#f8fafc", color="#334155"];
+
+  Init [label="Init + BudgetGuard Check", fillcolor="#dbeafe"];
+  Prop [label="Fixpoint Propagator", fillcolor="#e0f2fe"];
+  Complete [label="All Cells Assigned?\nRecord Solution / Block Witness", fillcolor="#dcfce7"];
+  VarSel [label="VariableHeuristic\n(MRV / MRV+Degree)"];
+  ValOrd [label="ValueOrdering\n(Ascending / LCV)"];
+  Conflict [label="Conflict Counter +1\nCheck RestartSchedule\n(Luby / Geometric / EMA)", fillcolor="#fef3c7"];
+  Restart [label="Unwind Trail to Root\nPreserve Blocked Solutions"];
+  Stop [label="TerminationReason\n(Completed / Budget / Cancelled)", fillcolor="#fee2e2"];
+
+  Init -> Prop;
+  Prop -> Complete [label="ok"];
+  Prop -> Conflict [label="contradiction"];
+  Complete -> VarSel [label="unassigned exist"];
+  VarSel -> ValOrd -> Prop;
+  Conflict -> Restart [label="cutoff reached"];
+  Conflict -> VarSel [label="backtrack"];
+  Restart -> Prop;
+  Complete -> Stop [label="limit or exhausted"];
+  Prop -> Stop [label="budget/cancel hit"];
+}

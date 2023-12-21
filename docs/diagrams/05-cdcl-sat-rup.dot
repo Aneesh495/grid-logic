@@ -1,0 +1,22 @@
+digraph CdclSatRup {
+  rankdir=LR;
+  graph [fontname="Helvetica", fontsize=11, labelloc="t", label="Built-in CDCL SAT Solver and RUP Proof Verification"];
+  node [shape=box, style="rounded,filled", fontname="Helvetica", fontsize=10, fillcolor="#f8fafc", color="#334155"];
+
+  Enc [label="CnfFormula::encode\nOne-hot vars + cardinality +\norder + arithmetic tuples", fillcolor="#dbeafe"];
+  Bcp [label="Two-Watched-Literal BCP\n(enqueue unit literals)", fillcolor="#e0f2fe"];
+  Decide [label="VSIDS / Saved-Phase Branch"];
+  Conflict [label="1-UIP Conflict Analysis\nLearned Clause + Backjump Level\n+ Emit RUP Lemma", fillcolor="#fef3c7"];
+  Sat [label="All Vars Assigned\nExtract SolutionWitness", fillcolor="#dcfce7"];
+  Unsat [label="Level-0 Conflict\nEmit Empty Clause + RUP Proof", fillcolor="#fee2e2"];
+  Verify [label="verify_rup_proof\nReverse Unit Propagation Audit", fillcolor="#ede9fe"];
+
+  Enc -> Bcp;
+  Bcp -> Decide [label="no conflict"];
+  Decide -> Bcp;
+  Decide -> Sat [label="complete"];
+  Bcp -> Conflict [label="falsified clause"];
+  Conflict -> Bcp [label="level > 0"];
+  Conflict -> Unsat [label="level == 0"];
+  Unsat -> Verify;
+}

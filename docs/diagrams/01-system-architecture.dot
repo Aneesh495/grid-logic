@@ -1,0 +1,43 @@
+digraph SystemArchitecture {
+  rankdir=LR;
+  graph [fontname="Helvetica", fontsize=11, labelloc="t", label="Grid Logic Workspace Architecture"];
+  node [shape=box, style="rounded,filled", fontname="Helvetica", fontsize=10, fillcolor="#f8fafc", color="#334155"];
+  edge [fontname="Helvetica", fontsize=9, color="#475569"];
+
+  "web/ (React + TS)" [fillcolor="#dbeafe"];
+  "gl-cli" [fillcolor="#e0f2fe"];
+  "gl-server" [fillcolor="#e0f2fe"];
+  "gl-acceptance" [fillcolor="#fef3c7"];
+  "gl-generator" [fillcolor="#dcfce7"];
+  "gl-tutor" [fillcolor="#dcfce7"];
+  "gl-ocr" [fillcolor="#f3e8ff"];
+  "gl-solver" [fillcolor="#ede9fe"];
+  "gl-verifier" [fillcolor="#fee2e2"];
+  "gl-core" [fillcolor="#e2e8f0"];
+
+  "web/ (React + TS)" -> "gl-server" [label="HTTP /api/v1/*"];
+  "gl-cli" -> "gl-server" [label="serve"];
+  "gl-cli" -> "gl-solver";
+  "gl-cli" -> "gl-tutor";
+  "gl-cli" -> "gl-generator";
+  "gl-cli" -> "gl-ocr";
+  "gl-cli" -> "gl-verifier";
+  "gl-server" -> "gl-solver";
+  "gl-server" -> "gl-tutor";
+  "gl-server" -> "gl-generator";
+  "gl-server" -> "gl-ocr";
+  "gl-server" -> "gl-verifier";
+  "gl-acceptance" -> "gl-generator";
+  "gl-acceptance" -> "gl-solver";
+  "gl-acceptance" -> "gl-verifier";
+  "gl-acceptance" -> "gl-tutor";
+  "gl-acceptance" -> "gl-ocr";
+  "gl-acceptance" -> "gl-server";
+  "gl-generator" -> "gl-solver";
+  "gl-generator" -> "gl-tutor";
+  "gl-generator" -> "gl-verifier";
+  "gl-tutor" -> "gl-core";
+  "gl-solver" -> "gl-core";
+  "gl-verifier" -> "gl-core" [label="No gl-solver dep"];
+  "gl-ocr" -> "gl-core";
+}
