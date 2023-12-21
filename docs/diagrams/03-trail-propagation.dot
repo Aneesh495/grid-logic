@@ -1,0 +1,24 @@
+digraph TrailPropagation {
+  rankdir=LR;
+  graph [fontname="Helvetica", fontsize=11, labelloc="t", label="Reversible Trail State and Fixpoint Propagation Loop"];
+  node [shape=box, style="rounded,filled", fontname="Helvetica", fontsize=10, fillcolor="#f8fafc", color="#334155"];
+
+  Start [label="TrailState::from_spec\nCandidateSet domains + savepoints", fillcolor="#dbeafe"];
+  Loop [label="Propagator Queue"];
+  Naked [label="Singleton & Peer\nElimination"];
+  Hidden [label="Hidden Single\nper House"];
+  Match [label="AllDifferent\nMatching Filter"];
+  Arith [label="Thermo Chain &\nKiller DP Bounds"];
+  Check [label="Domain Changed?"];
+  Fixpoint [label="Fixpoint Reached\n(Proceed or Branch)", fillcolor="#dcfce7"];
+  Conflict [label="Empty Domain\n(Rollback Trail Savepoint)", fillcolor="#fee2e2"];
+
+  Start -> Loop;
+  Loop -> Naked -> Hidden -> Match -> Arith -> Check;
+  Check -> Loop [label="yes"];
+  Check -> Fixpoint [label="no"];
+  Naked -> Conflict [label="empty"];
+  Hidden -> Conflict [label="empty"];
+  Match -> Conflict [label="unmatched"];
+  Arith -> Conflict [label="bounds fail"];
+}

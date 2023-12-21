@@ -64,8 +64,8 @@ docs:
 	@$(MAKE) check-prose
 
 check-prose:
-	@python3 -c 'import pathlib, sys; bad=[]; \
-	[bad.append(str(p)) for p in list(pathlib.Path(".").rglob("*.md"))+list(pathlib.Path("crates").rglob("*.rs"))+list(pathlib.Path("web/src").rglob("*.ts*")) if p.is_file() and "\u2014" in p.read_text(encoding="utf-8", errors="ignore")]; \
+	@python3 -c 'import pathlib, sys; bad=[]; skip={"node_modules","target",".git","dist"}; \
+	[bad.append(str(p)) for p in list(pathlib.Path(".").rglob("*.md"))+list(pathlib.Path("crates").rglob("*.rs"))+list(pathlib.Path("web/src").rglob("*.ts*")) if p.is_file() and not (skip & set(p.parts)) and "\u2014" in p.read_text(encoding="utf-8", errors="ignore")]; \
 	sys.exit("Em dash found in: "+", ".join(bad) if bad else 0)'
 
 release: check-prose test acceptance verify docs

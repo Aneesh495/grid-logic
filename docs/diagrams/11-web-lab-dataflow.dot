@@ -1,0 +1,16 @@
+digraph WebLabDataflow {
+  rankdir=TB;
+  graph [fontname="Helvetica", fontsize=11, labelloc="t", label="Interactive Web Puzzle Lab Dataflow and Offline Resilience"];
+  node [shape=box, style="rounded,filled", fontname="Helvetica", fontsize=10, fillcolor="#f8fafc", color="#334155"];
+
+  UI [label="React / TypeScript Lab\nGridBoard + Drag Constraints + BranchingHistory", fillcolor="#dbeafe"];
+  API [label="api.ts Fetch Client\n(/api/v1/solve, /tutor, /generate, /ocr, /sessions)", fillcolor="#e0f2fe"];
+  Fallback [label="Offline Browser Engines\n(clientSolver.ts / clientTutor.ts / puzzlePresets.ts)", fillcolor="#fef3c7"];
+  Server [label="gl-server Axum Router\nCancellationToken Registry", fillcolor="#dcfce7"];
+  Store [label="PersistentSessionStore\nAtomic Temp+Rename + SHA-256 Envelope", fillcolor="#ede9fe"];
+
+  UI -> API [label="interactive action"];
+  API -> Server [label="HTTP reachable"];
+  API -> Fallback [label="network error / static host"];
+  Server -> Store [label="save / list / diff"];
+}

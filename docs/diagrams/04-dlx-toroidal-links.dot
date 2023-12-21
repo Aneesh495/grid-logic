@@ -1,0 +1,18 @@
+digraph DlxToroidalLinks {
+  rankdir=TB;
+  graph [fontname="Helvetica", fontsize=11, labelloc="t", label="Knuth Dancing Links (DLX) Exact Cover Matrix Mapping"];
+  node [shape=box, style="rounded,filled", fontname="Helvetica", fontsize=10, fillcolor="#f8fafc", color="#334155"];
+
+  Spec [label="Exact-Cover Compatible RuleGraph\n(no inequality/arithmetic edges)", fillcolor="#dbeafe"];
+  Cols [label="Column Headers\n1. Cell Occupied (N^2)\n2. House-Digit Incidence\n3. Diagonal Constraints", fillcolor="#fef3c7"];
+  Rows [label="Candidate Rows (cell, digit)\n4-way L/R/U/D Circular Nodes", fillcolor="#e0f2fe"];
+  Select [label="MRV Column Selection\n(smallest column count)", fillcolor="#ede9fe"];
+  Cover [label="Cover Column + Conflicting Rows\n(Trace Checkpoint Emitted)"];
+  Done [label="Empty Header Ring?\nEmit SolutionWitness", fillcolor="#dcfce7"];
+  Backtrack [label="Uncover in Reverse Order\n(Backtrack / Exhausted)", fillcolor="#fee2e2"];
+
+  Spec -> Cols -> Rows -> Select;
+  Select -> Cover -> Done;
+  Done -> Select [label="no"];
+  Cover -> Backtrack [label="zero-size col"];
+}

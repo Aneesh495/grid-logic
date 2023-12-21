@@ -1,0 +1,26 @@
+digraph TutorTierPipeline {
+  rankdir=TB;
+  graph [fontname="Helvetica", fontsize=11, labelloc="t", label="Human Tutor Local-Proposition Reasoning Pipeline (Zero Solution Peeking)"];
+  node [shape=box, style="rounded,filled", fontname="Helvetica", fontsize=10, fillcolor="#f8fafc", color="#334155"];
+
+  Board [label="TutorBoard\n(Grid + Local CandidateSet Marks)", fillcolor="#dbeafe"];
+  T1 [label="Tier 1 Basic\nNaked Single -> Hidden Single", fillcolor="#dcfce7"];
+  T2 [label="Tier 2 Intersection & Variants\nPointing / Claiming / Thermo / Killer / Arrow", fillcolor="#e0f2fe"];
+  T3 [label="Tier 3 Subsets\nNaked & Hidden Pair / Triple / Quad", fillcolor="#fef3c7"];
+  T4 [label="Tier 4 Fish & Wings\nX-Wing / Swordfish / XY / W / XYZ / Sashimi", fillcolor="#ffedd5"];
+  T5 [label="Tier 5 Chains & ALS\nSkyscraper / 2-String Kite / Remote Pairs\nX-Chain / XY-Chain / AIC / 3D Medusa / ALS", fillcolor="#f3e8ff"];
+  Bifurc [label="BifurcationRequired\nHonest MRV Cell + Candidate Advice", fillcolor="#fee2e2"];
+  Step [label="DeductionStep\n(Placements + Eliminations + InferenceLinks)"];
+
+  Board -> T1;
+  T1 -> Step [label="match"];
+  T1 -> T2 [label="none"];
+  T2 -> Step [label="match"];
+  T2 -> T3 [label="none"];
+  T3 -> Step [label="match"];
+  T3 -> T4 [label="none"];
+  T4 -> Step [label="match"];
+  T4 -> T5 [label="none"];
+  T5 -> Step [label="match"];
+  T5 -> Bifurc [label="fixpoint"];
+}

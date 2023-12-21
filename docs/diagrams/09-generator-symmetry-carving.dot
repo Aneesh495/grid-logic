@@ -1,0 +1,18 @@
+digraph GeneratorSymmetryCarving {
+  rankdir=LR;
+  graph [fontname="Helvetica", fontsize=11, labelloc="t", label="Seeded Generator, Unique Carving, and Multi-Factor Calibration"];
+  node [shape=box, style="rounded,filled", fontname="Helvetica", fontsize=10, fillcolor="#f8fafc", color="#334155"];
+
+  Seed [label="DeterministicRng (seed)\n+ SymmetryKind + VariantSet", fillcolor="#dbeafe"];
+  Solved [label="Completed Solved Grid\n+ Jigsaw/Killer/Thermo/Arrow Synthesis", fillcolor="#dcfce7"];
+  Carve [label="Symmetric Orbit Removal\n(Rot180 / Rot90 / Mirror / Diag)", fillcolor="#e0f2fe"];
+  Unique [label="Uniqueness Check\n(SolverEngine::solve_and_prove_uniqueness)", fillcolor="#ede9fe"];
+  CertCheck [label="CertificateVerifier Check\n+ Canonical Dedup Filter", fillcolor="#fef3c7"];
+  Calibrate [label="calibrate_difficulty\nHumanTutor Trace Weight + Branching", fillcolor="#ffedd5"];
+  Output [label="GeneratedPuzzle\n(Spec + Proof + Band)", fillcolor="#f8fafc"];
+
+  Seed -> Solved -> Carve -> Unique;
+  Unique -> Carve [label="revert if >1 sol"];
+  Unique -> CertCheck [label="unique"];
+  CertCheck -> Calibrate -> Output;
+}

@@ -1,0 +1,32 @@
+digraph IndependentVerifierIsolation {
+  rankdir=LR;
+  graph [fontname="Helvetica", fontsize=11, labelloc="t", label="Independent Verification Boundary (Zero Solver Code Shared)"];
+  node [shape=box, style="rounded,filled", fontname="Helvetica", fontsize=10, fillcolor="#f8fafc", color="#334155"];
+
+  subgraph cluster_solver {
+    label="Producer Crate (gl-solver)";
+    style=dashed;
+    color="#64748b";
+    Solver [label="SolverEngine\nDLX / CDCL SAT / CP", fillcolor="#ede9fe"];
+  }
+
+  Cert [label="TypedCertificate Envelope\n(Existence / Count / Uniqueness / UNSAT)\n+ ProofTrace + SHA-256 Hashes", fillcolor="#fef3c7"];
+
+  subgraph cluster_verifier {
+    label="Independent Crate (gl-verifier)";
+    style=dashed;
+    color="#b91c1c";
+    Direct [label="DirectChecker\nRule-by-Rule Evaluation", fillcolor="#dcfce7"];
+    TraceAudit [label="audit_trace_state_machine\nHash + Step Monotonicity + End State", fillcolor="#e0f2fe"];
+    Tiny [label="TinyOracleSolver\nIndependent Backtracking Oracle\n(Zero gl-solver Dependency)", fillcolor="#fee2e2"];
+    Verdict [label="VerificationVerdict\nACCEPTED / REJECTED", fillcolor="#dbeafe"];
+  }
+
+  Solver -> Cert;
+  Cert -> Direct;
+  Cert -> TraceAudit;
+  Cert -> Tiny;
+  Direct -> Verdict;
+  TraceAudit -> Verdict;
+  Tiny -> Verdict;
+}
