@@ -293,20 +293,29 @@ pub fn synthesize_crosscheck_board(base_seed: u64, idx: usize) -> (String, Puzzl
             ("anti_knight_6x6".into(), spec)
         }
         5 => {
-            // Jigsaw 4x4
-            let regions = crate::builder::generate_connected_jigsaw_regions(
-                2,
-                2,
-                ConnectivityPolicy::Orthogonal4,
-                &mut rng,
-            );
-            let mut spec = PuzzleSpec::new_classic(GridDims {
-                size: 4,
-                layout: RegionLayout::jigsaw(regions, ConnectivityPolicy::Orthogonal4),
-            });
-            spec.variants.classic = false;
-            spec.variants.jigsaw = true;
-            let grid = crate::builder::generate_solved_grid(&spec, &mut rng).unwrap();
+            // Jigsaw 4x4 (retry polyomino layout if a random shape happens to be UNSAT)
+            let mut spec = PuzzleSpec::new_classic(GridDims::rectangular(2, 2));
+            let mut grid_opt = None;
+            for _ in 0..24 {
+                let regions = crate::builder::generate_connected_jigsaw_regions(
+                    2,
+                    2,
+                    ConnectivityPolicy::Orthogonal4,
+                    &mut rng,
+                );
+                let mut cand = PuzzleSpec::new_classic(GridDims {
+                    size: 4,
+                    layout: RegionLayout::jigsaw(regions, ConnectivityPolicy::Orthogonal4),
+                });
+                cand.variants.classic = false;
+                cand.variants.jigsaw = true;
+                if let Ok(g) = crate::builder::generate_solved_grid(&cand, &mut rng) {
+                    spec = cand;
+                    grid_opt = Some(g);
+                    break;
+                }
+            }
+            let grid = grid_opt.unwrap_or_else(|| crate::builder::generate_solved_grid(&spec, &mut rng).unwrap());
             let keep = 4 + rng.gen_range(5);
             let mut cells: Vec<usize> = (0..16).collect();
             rng.shuffle(&mut cells);
