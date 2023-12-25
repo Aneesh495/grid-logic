@@ -62,10 +62,17 @@ pub fn generate_puzzle(config: &GenerateConfig) -> Result<GeneratedPuzzle, Strin
 
     let rng = DeterministicRng::from_seed(config.seed);
     let mut best_fallback: Option<GeneratedPuzzle> = None;
+    let mut last_err = String::from("failed to generate puzzle within max_attempts");
 
-    for attempt in 0..config.max_attempts.max(1) {
+    for attempt in 0..config.max_attempts.max(12) {
         let attempt_rng = rng.fork(attempt as u64 + 1);
-        let candidate = generate_single_attempt(config, attempt_rng)?;
+        let candidate = match generate_single_attempt(config, attempt_rng) {
+            Ok(c) => c,
+            Err(e) => {
+                last_err = e;
+                continue;
+            }
+        };
         if let Some(target) = config.target_difficulty {
             if candidate.difficulty.band == target {
                 return Ok(candidate);
@@ -84,7 +91,7 @@ pub fn generate_puzzle(config: &GenerateConfig) -> Result<GeneratedPuzzle, Strin
         }
     }
 
-    best_fallback.ok_or_else(|| "failed to generate puzzle within max_attempts".into())
+    best_fallback.ok_or(last_err)
 }
 
 fn generate_small_or_custom(config: &GenerateConfig) -> Result<GeneratedPuzzle, String> {
