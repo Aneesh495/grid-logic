@@ -2,6 +2,8 @@
 /web/node_modules/
 /web/dist/
 /evidence/tmp/
+/evidence/acceptance-bundle/corpus/corpus.jsonl
+/evidence/acceptance-bundle/holdout_results.json
 *.swp
 *.swo
 .DS_Store

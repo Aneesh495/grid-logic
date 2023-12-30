@@ -1,0 +1,382 @@
+{
+  "schema_version": "grid-logic/v1",
+  "sha256": "d43ac379f09f9b42eefea36f261370f9b99fb7029629abc1041678354761dc6f",
+  "payload": {
+    "schema_version": "grid-logic/v1",
+    "id": "gl-9540ff92a299df16",
+    "dims": {
+      "size": 9,
+      "layout": {
+        "kind": "rectangular",
+        "block_rows": 3,
+        "block_cols": 3
+      }
+    },
+    "variants": {
+      "classic": true,
+      "diagonal": true,
+      "jigsaw": false,
+      "anti_knight": false,
+      "killer": true,
+      "thermometer": false,
+      "arrow": false
+    },
+    "givens": [
+      0,
+      0,
+      0,
+      0,
+      7,
+      0,
+      3,
+      0,
+      0,
+      3,
+      6,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      7,
+      0,
+      0,
+      3,
+      0,
+      0,
+      0,
+      0,
+      1,
+      0,
+      0,
+      2,
+      0,
+      7,
+      6,
+      0,
+      3,
+      0,
+      0,
+      0,
+      0,
+      1,
+      0,
+      8,
+      7,
+      4,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      1,
+      0,
+      0,
+      3,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      1,
+      0,
+      0,
+      0,
+      0,
+      8,
+      0,
+      0,
+      0,
+      0,
+      7,
+      0,
+      0,
+      0,
+      0,
+      5
+    ],
+    "killer_cages": [
+      {
+        "id": "K1",
+        "cells": [
+          7,
+          8,
+          17,
+          26
+        ],
+        "target": 25,
+        "distinct": true
+      },
+      {
+        "id": "K2",
+        "cells": [
+          9,
+          18
+        ],
+        "target": 5,
+        "distinct": true
+      },
+      {
+        "id": "K3",
+        "cells": [
+          35,
+          43,
+          44,
+          53
+        ],
+        "target": 15,
+        "distinct": true
+      },
+      {
+        "id": "K4",
+        "cells": [
+          5,
+          14
+        ],
+        "target": 3,
+        "distinct": true
+      },
+      {
+        "id": "K5",
+        "cells": [
+          52,
+          59,
+          60,
+          61
+        ],
+        "target": 26,
+        "distinct": true
+      },
+      {
+        "id": "K6",
+        "cells": [
+          38,
+          39
+        ],
+        "target": 8,
+        "distinct": true
+      },
+      {
+        "id": "K7",
+        "cells": [
+          21,
+          22,
+          31
+        ],
+        "target": 16,
+        "distinct": true
+      },
+      {
+        "id": "K8",
+        "cells": [
+          48,
+          49,
+          58
+        ],
+        "target": 15,
+        "distinct": true
+      },
+      {
+        "id": "K9",
+        "cells": [
+          66,
+          67,
+          68,
+          77
+        ],
+        "target": 22,
+        "distinct": true
+      },
+      {
+        "id": "K10",
+        "cells": [
+          20,
+          29
+        ],
+        "target": 13,
+        "distinct": true
+      },
+      {
+        "id": "K11",
+        "cells": [
+          40,
+          41
+        ],
+        "target": 10,
+        "distinct": true
+      },
+      {
+        "id": "K12",
+        "cells": [
+          46,
+          47
+        ],
+        "target": 11,
+        "distinct": true
+      },
+      {
+        "id": "K13",
+        "cells": [
+          42,
+          51
+        ],
+        "target": 10,
+        "distinct": true
+      },
+      {
+        "id": "K14",
+        "cells": [
+          23,
+          32
+        ],
+        "target": 13,
+        "distinct": true
+      },
+      {
+        "id": "K15",
+        "cells": [
+          27,
+          36
+        ],
+        "target": 6,
+        "distinct": true
+      },
+      {
+        "id": "K16",
+        "cells": [
+          6,
+          15,
+          16,
+          24
+        ],
+        "target": 19,
+        "distinct": true
+      },
+      {
+        "id": "K17",
+        "cells": [
+          62,
+          71,
+          79,
+          80
+        ],
+        "target": 19,
+        "distinct": true
+      },
+      {
+        "id": "K18",
+        "cells": [
+          63,
+          64,
+          72
+        ],
+        "target": 20,
+        "distinct": true
+      },
+      {
+        "id": "K19",
+        "cells": [
+          10,
+          11
+        ],
+        "target": 11,
+        "distinct": true
+      },
+      {
+        "id": "K20",
+        "cells": [
+          28,
+          37
+        ],
+        "target": 11,
+        "distinct": true
+      },
+      {
+        "id": "K21",
+        "cells": [
+          69,
+          70
+        ],
+        "target": 12,
+        "distinct": true
+      },
+      {
+        "id": "K22",
+        "cells": [
+          25,
+          34
+        ],
+        "target": 6,
+        "distinct": true
+      },
+      {
+        "id": "K23",
+        "cells": [
+          45,
+          54,
+          55,
+          56
+        ],
+        "target": 22,
+        "distinct": true
+      },
+      {
+        "id": "K24",
+        "cells": [
+          65,
+          74,
+          75,
+          76
+        ],
+        "target": 23,
+        "distinct": true
+      },
+      {
+        "id": "K25",
+        "cells": [
+          0,
+          1,
+          2
+        ],
+        "target": 18,
+        "distinct": true
+      },
+      {
+        "id": "K26",
+        "cells": [
+          3,
+          4,
+          12,
+          13
+        ],
+        "target": 24,
+        "distinct": true
+      }
+    ],
+    "thermometers": [],
+    "arrows": [],
+    "allow_overlapping_cages": false,
+    "profile": {
+      "name": "standard25",
+      "max_size": 25,
+      "allow_arbitrary_rectangular": true,
+      "allow_higher_size_arithmetic_bounds_only": false
+    },
+    "origin": {
+      "source": "grid-logic-builtin-demo",
+      "license": "MIT",
+      "seed": 20260930,
+      "symmetry": null,
+      "author": "grid-logic"
+    }
+  }
+}

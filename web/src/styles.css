@@ -94,9 +94,14 @@ body {
 
 @media (max-width: 960px) {
   .lab-layout {
-    grid-template-columns: 1fr;
+    grid-template-columns: minmax(0, 1fr);
     padding: 12px;
   }
+}
+
+.board-column,
+.inspector-column {
+  min-width: 0;
 }
 
 .board-column {

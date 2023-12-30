@@ -1,0 +1,39 @@
+{
+  "schema_version": "grid-logic/v1",
+  "sha256": "7d64a51dd618abfef23ad05db2d5565921da97afd8383ded38c66aea5a9dd521",
+  "payload": {
+    "total_attempted": 10002,
+    "total_completed": 10002,
+    "agreed": 10002,
+    "disagreed": 0,
+    "unresolved_or_cancelled": 1,
+    "elapsed_ms": 2471,
+    "by_category": {
+      "anti_knight_6x6": 1250,
+      "arrow_4x4": 625,
+      "classic_4x4": 1250,
+      "classic_6x6": 1250,
+      "classic_9x9": 1250,
+      "diagonal_6x6": 1250,
+      "jigsaw_4x4": 1250,
+      "killer_thermo_4x4": 1250,
+      "unsat_4x4": 625
+    },
+    "large_and_cancellation_checks": [
+      {
+        "label": "large_25x25_existence",
+        "size": 25,
+        "status": "unique",
+        "elapsed_ms": 50,
+        "nodes": 459
+      },
+      {
+        "label": "extended_36x36_cancellation",
+        "size": 36,
+        "status": "cancelled",
+        "elapsed_ms": 0,
+        "nodes": 0
+      }
+    ]
+  }
+}

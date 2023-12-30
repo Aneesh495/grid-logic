@@ -1,24 +1,50 @@
 # Grid Logic
 
-Grid Logic is a general Sudoku constraint engine, exact solver, uniqueness verifier, puzzle generator, human-readable deduction tutor, and interactive puzzle lab.
+Grid Logic is a general Sudoku constraint engine, exact multi-backend solver, independent uniqueness verifier, seeded puzzle generator, non-peeking human deduction tutor, optional image OCR importer, and interactive web puzzle lab.
+
+![Interactive Puzzle Lab Overview](docs/captures/01-lab-overview.png)
 
 ## Core Capabilities
 
-- **General Layout Engine**: Supports rectangular block layouts (`block_rows x block_cols = N`) producing square symbol grids up to 25x25 in the standard profile, irregular jigsaw regions with explicit connectivity policies (`orthogonal-4`, `diagonal-8`, `unconstrained`), and a configurable higher-size profile (up to 64x64).
-- **Variant Plugins**: Classic, Diagonal (Sudoku X), Jigsaw, Anti-Knight, Killer Cages (distinctness and target sums), Thermometers (strict monotonicity and length bounds), and Arrows (bulb and shaft sums), with static compatibility validation.
-- **Exact Solver Tiers**: Domain propagation with reversible trail, Exact Cover / Dancing Links (Algorithm X) with formal equivalence mapping, a built-in CDCL SAT solver with CNF encoder, and a parameterized CP search engine supporting MRV, degree, value ordering, restarts, and canonicalization.
-- **Certificates and Independent Verifier**: Separate certificates for existence, bounded counting, blocked-solution uniqueness, and unsatisfiability, checked by an independent direct checker and reference tiny solver.
-- **Human Deduction Tutor**: Replayable local propositions for singles, hidden singles, subsets, locked candidates, fish, wings, coloring/chains, and killer/thermo/arrow/anti-knight reductions, without peeking at exact solutions.
-- **Interactive Puzzle Lab**: Accessible web interface with keyboard, mobile, and screen-reader support, manual rule editor, optional grid image OCR import with editable confidence, branching undo/redo history, incremental hint reveal, and save/restore.
+- **General Layout Engine**: Rectangular sub-block layouts (`block_rows x block_cols = N`) up to `25x25` in `Standard25`, irregular Jigsaw partitions with explicit `Orthogonal4`, `Diagonal8`, or `Unconstrained` connectivity policies, and configurable `Extended64` support up to `64x64`.
+- **Composable Variant Plugins**: Classic, Diagonal (Sudoku X), Jigsaw, Anti-Knight, Killer Cages (distinctness and target sums), Thermometers (strict monotonicity and length bounds), and Arrows (1-cell bulb and 2-cell pill sums), backed by static compatibility validation and a compiled `RuleGraph`.
+- **Exact Solver Suite (`gl-solver`)**: Reversible savepoint trail propagators (`ThermaChain`, `AllDifferentMatching`, `KillerDpExact`), Knuth Dancing Links (`Algorithm X`), built-in two-watched-literal CDCL SAT solver with sequential-counter CNF encoding and 1-UIP / RUP proof verification, plus parameterized CP trail heuristics (`MRV`, `Degree`, `LCV`, `Luby`/`Geometric`/`Glucose EMA` restarts) under resource budgets and cooperative `CancellationToken`s.
+- **Typed Certificates & Independent Verifier (`gl-verifier`)**: Separate envelopes for existence, bounded counting, blocked-solution uniqueness, unsatisfiability, and budget exhaustion reports audited by an isolated verifier with zero dependency on `gl-solver`.
+- **Non-Peeking Human Deduction Tutor (`gl-tutor`)**: Local proposition steps across singles, intersections, subsets, variant bounds, basic/finned/sashimi fish, wings, Skyscraper, 2-String Kite, Remote Pairs, coloring/chains, AIC/ALS, and explicit `BifurcationRequired` guidance.
+- **Interactive Puzzle Lab (`web/` + `gl-server`)**: Accessible keyboard/mobile UI with pointer drag-to-draw constraints, printable SVG booklets, Sukaku/SDK codecs, branching history tree, optional PNG/PGM/PPM OCR confidence editor, atomic session storage, and pure TypeScript offline solver/tutor fallbacks.
+
+![Verified Unique Solver Proof and Tutor Highlight](docs/captures/03-solver-proof-verified.png)
 
 ## Quick Start
 
 ```bash
 make doctor
-make bootstrap
 make build
 make test
 make demo
+make bench
 ```
 
-See [docs/build-status.md](docs/build-status.md) for current build and gate status.
+Start the interactive server and open `http://127.0.0.1:8787`:
+```bash
+./target/release/grid-logic serve --bind 127.0.0.1:8787 --static-dir web/dist
+```
+
+Run full acceptance and independent verification (6 gates, 10,002 cross-checks, 5,015 verified puzzles, and 5 re-hashed negative controls):
+```bash
+make acceptance
+make verify
+```
+
+## Documentation and Evidence Map
+- Architecture & Specification: [docs/architecture.md](docs/architecture.md), [docs/domain-specification.md](docs/domain-specification.md)
+- Architectural Decision Records: `docs/adr/ADR-0001` through `ADR-0012`
+- Rendered Graphviz Diagrams: `docs/diagrams/*.dot` (`.svg` / `.png`) via `make docs`
+- Source-Linked Walkthroughs: [docs/walkthroughs/](docs/walkthroughs/01-variant-validation-to-dlx-sat.md)
+- Verified Acceptance & Benchmark Summary: [docs/results-summary.md](docs/results-summary.md), [docs/evidence-index.md](docs/evidence-index.md)
+- Operator Runbook & Attribution: [docs/runbook.md](docs/runbook.md), [docs/source-registry.md](docs/source-registry.md)
+
+## Known Scope Boundaries
+- Independent tiny-oracle enumeration cross-checks operate within configured `oracle_budget`; high-size grids (`25x25`, `36x36`) use direct rule verification and trace state-machine validation rather than full secondary enumeration.
+- Extended profile grids above `25x25` enforce arithmetic bounds propagation rather than exhaustive killer tuple enumeration.
+- OCR focuses on aligned rasterized PNG/PGM/PPM inputs paired with mandatory user review below confidence threshold `0.70`.

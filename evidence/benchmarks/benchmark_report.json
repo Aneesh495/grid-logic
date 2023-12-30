@@ -1,0 +1,179 @@
+{
+  "schema_version": "grid-logic/v1",
+  "sha256": "26e099471b5b710eef08847da086c207dcbb8d6ae926b2248aa0d3a298b120ab",
+  "payload": {
+    "schema_version": "grid-logic/v1",
+    "os": "macos",
+    "arch": "aarch64",
+    "total_elapsed_ms": 890,
+    "hard_9x9_heuristics": [
+      {
+        "label": "CP: MRV + Ascending",
+        "backend": "cp_trail",
+        "status": "unique",
+        "elapsed_ms": 9,
+        "nodes": 161,
+        "conflicts": 160,
+        "propagations": 5678
+      },
+      {
+        "label": "CP: Degree + Ascending",
+        "backend": "cp_trail",
+        "status": "unique",
+        "elapsed_ms": 20,
+        "nodes": 237,
+        "conflicts": 726,
+        "propagations": 18250
+      },
+      {
+        "label": "CP: MRV+Degree + LCV",
+        "backend": "cp_trail",
+        "status": "unique",
+        "elapsed_ms": 4,
+        "nodes": 124,
+        "conflicts": 123,
+        "propagations": 4150
+      },
+      {
+        "label": "CP: MRV+Degree + Luby Restarts",
+        "backend": "cp_trail",
+        "status": "unique",
+        "elapsed_ms": 16,
+        "nodes": 404,
+        "conflicts": 379,
+        "propagations": 12078
+      },
+      {
+        "label": "CP: Canonicalized + MRV+Degree",
+        "backend": "cp_trail",
+        "status": "unique",
+        "elapsed_ms": 5,
+        "nodes": 128,
+        "conflicts": 127,
+        "propagations": 4295
+      },
+      {
+        "label": "DLX: Algorithm X (MRV column)",
+        "backend": "exact_cover_dlx",
+        "status": "unique",
+        "elapsed_ms": 0,
+        "nodes": 3779,
+        "conflicts": 160,
+        "propagations": 0
+      },
+      {
+        "label": "SAT: CDCL (1-UIP + VSIDS + Luby)",
+        "backend": "cdcl_sat",
+        "status": "unique",
+        "elapsed_ms": 1,
+        "nodes": 125,
+        "conflicts": 53,
+        "propagations": 4685
+      }
+    ],
+    "diagonal_killer_heuristics": [
+      {
+        "label": "CP: MRV + Ascending",
+        "backend": "cp_trail",
+        "status": "unique",
+        "elapsed_ms": 0,
+        "nodes": 1,
+        "conflicts": 0,
+        "propagations": 153
+      },
+      {
+        "label": "CP: Degree + Ascending",
+        "backend": "cp_trail",
+        "status": "unique",
+        "elapsed_ms": 0,
+        "nodes": 1,
+        "conflicts": 0,
+        "propagations": 153
+      },
+      {
+        "label": "CP: MRV+Degree + LCV",
+        "backend": "cp_trail",
+        "status": "unique",
+        "elapsed_ms": 0,
+        "nodes": 1,
+        "conflicts": 0,
+        "propagations": 153
+      },
+      {
+        "label": "CP: MRV+Degree + Luby Restarts",
+        "backend": "cp_trail",
+        "status": "unique",
+        "elapsed_ms": 0,
+        "nodes": 1,
+        "conflicts": 0,
+        "propagations": 153
+      },
+      {
+        "label": "CP: Canonicalized + MRV+Degree",
+        "backend": "cp_trail",
+        "status": "unique",
+        "elapsed_ms": 0,
+        "nodes": 1,
+        "conflicts": 0,
+        "propagations": 154
+      },
+      {
+        "label": "SAT: CDCL (1-UIP + VSIDS + Luby)",
+        "backend": "cdcl_sat",
+        "status": "unique",
+        "elapsed_ms": 2,
+        "nodes": 1,
+        "conflicts": 0,
+        "propagations": 6239
+      }
+    ],
+    "size_scaling": [
+      {
+        "size": 4,
+        "strategy": "cp_trail",
+        "status": "unique",
+        "elapsed_ms": 0,
+        "nodes": 7,
+        "peak_estimated_bytes": 3200,
+        "verify_ms": 0
+      },
+      {
+        "size": 9,
+        "strategy": "cp_trail",
+        "status": "unique",
+        "elapsed_ms": 0,
+        "nodes": 44,
+        "peak_estimated_bytes": 29160,
+        "verify_ms": 0
+      },
+      {
+        "size": 16,
+        "strategy": "cp_trail",
+        "status": "unique",
+        "elapsed_ms": 9,
+        "nodes": 167,
+        "peak_estimated_bytes": 174080,
+        "verify_ms": 2
+      },
+      {
+        "size": 25,
+        "strategy": "cp_trail",
+        "status": "unique",
+        "elapsed_ms": 82,
+        "nodes": 459,
+        "peak_estimated_bytes": 825000,
+        "verify_ms": 3
+      },
+      {
+        "size": 36,
+        "strategy": "cp_trail",
+        "status": "unique",
+        "elapsed_ms": 646,
+        "nodes": 1064,
+        "peak_estimated_bytes": 1710720,
+        "verify_ms": 23
+      }
+    ],
+    "report_sha256": "5cb3d22c4ef52fc64510b98cdc1ec863bb55dccf8c1bc0a7b836c379a3b788b8"
+  }
+}

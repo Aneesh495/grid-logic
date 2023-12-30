@@ -1,0 +1,53 @@
+{
+  "schema_version": "grid-logic/v1",
+  "sha256": "d30df8f22ce92a211f2ed071adf8f18e88144fb540ceab84eb861a031677fcc5",
+  "payload": [
+    {
+      "case": "exhaustive_classic_4x4",
+      "cp_count": 72,
+      "ok": true,
+      "oracle_count": 72,
+      "sat_count": 72
+    },
+    {
+      "case": "exhaustive_diagonal_4x4",
+      "cp_count": 12,
+      "ok": true,
+      "oracle_count": 12,
+      "sat_count": 12
+    },
+    {
+      "case": "exhaustive_jigsaw_4x4",
+      "cp_count": 72,
+      "ok": true,
+      "oracle_count": 72,
+      "sat_count": 72
+    },
+    {
+      "case": "exhaustive_killer_4x4",
+      "cp_count": 24,
+      "ok": true,
+      "oracle_count": 24,
+      "sat_count": 24
+    },
+    {
+      "case": "exhaustive_thermo_4x4",
+      "cp_count": 12,
+      "ok": true,
+      "oracle_count": 12,
+      "sat_count": 12
+    },
+    {
+      "case": "invalid_block_product",
+      "ok": true
+    },
+    {
+      "case": "illegal_symbol",
+      "ok": true
+    },
+    {
+      "case": "incompatible_classic_jigsaw",
+      "ok": true
+    }
+  ]
+}

@@ -2,14 +2,14 @@
 
 | Component | Status | Notes |
 | --- | --- | --- |
-| Workspace Bootstrap | Complete | Cargo workspace and Makefile targets configured |
-| Core Kernel (`gl-core`) | Complete | Coordinate contract, rule graph, variant plugins, validator, canonicalizer, codecs |
-| Exact Solvers (`gl-solver`) | Complete | Reversible trail, propagators, DLX with equivalence check, CDCL SAT, CP heuristics, typed certificates |
-| Human Tutor (`gl-tutor`) | Complete | Singles, locked, subsets, fish, wings, coloring/chains, killer/thermo/arrow/anti-knight, bifurcation |
-| Independent Verifier (`gl-verifier`) | Complete | Direct rule checker, independent tiny oracle, certificate and trace verifier |
-| Generator (`gl-generator`) | Complete | Seeded variant generation, symmetry carving, difficulty calibrator, corpus builder |
-| OCR Importer (`gl-ocr`) | Complete | PNG/PNM grid slicing, normalized template classifier, editable confidence |
-| CLI & Server (`gl-cli`, `gl-server`) | Complete | HTTP API, static asset hosting, session storage, CLI targets |
-| Interactive Lab (`web/`) | Complete | Accessible grid, rule editor, OCR editable confidence, branching history, tutor & verifier UI |
-| Acceptance & Verification Gates | Complete | 10k cross-check, 5k corpus, holdout oracle match, 5 semantic negative controls |
-| GitHub Release | Pending | Draft, verify, publish |
+| Workspace Bootstrap | Complete | Cargo workspace, React/Vite lab, and Makefile automation targets configured |
+| Core Kernel (`gl-core`) | Complete | Coordinate contract, rule graph, variant plugins, validator, canonicalizer, transforms, codecs |
+| Exact Solvers (`gl-solver`) | Complete | Reversible trail, propagators, DLX with equivalence check, CDCL SAT + RUP proofs, CP heuristics, typed certificates |
+| Human Tutor (`gl-tutor`) | Complete | Singles, locked, subsets, fish, wings, Skyscraper, 2-String Kite, Remote Pairs, AIC/ALS, killer/thermo/arrow/anti-knight, bifurcation |
+| Independent Verifier (`gl-verifier`) | Complete | Direct rule checker, independent tiny oracle, certificate/trace state-machine auditor, zero solver dependency |
+| Generator (`gl-generator`) | Complete | Seeded variant generation, symmetry carving, canonical isomorphism dedup, difficulty calibrator, 5,015 corpus builder |
+| OCR Importer (`gl-ocr`) | Complete | PNG/PNM grid detection, Sauvola/Otsu binarization, projection alignment, normalized template classifier, editable confidence |
+| CLI & Server (`gl-cli`, `gl-server`) | Complete | HTTP API, static asset hosting, atomic session store, cancellation registry, Unicode CLI renderer |
+| Interactive Lab (`web/`) | Complete | Accessible grid, pointer drag-to-draw constraints, OCR editable confidence, branching history, offline solver/tutor fallback |
+| Acceptance & E2E Verification | Complete | 6 gates passed (10,002 cross-check, 5,015 corpus, 12 holdouts, 30 adversarial), 5 negative controls rejected, Playwright E2E clean |
+| GitHub Release | In Progress | Finalizing CI/Release workflows and publishing verified `v1.0.0` release |
