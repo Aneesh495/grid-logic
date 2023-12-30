@@ -1,0 +1,191 @@
+{
+  "schema_version": "grid-logic/v1",
+  "sha256": "6712bb80b0755cd33ab07e5ece40050113925b1a20e9ec824159febb1fb85b5e",
+  "payload": {
+    "attempted": 30,
+    "passed": 30,
+    "failed": 0,
+    "items": [
+      {
+        "check_id": "boundary_2x2",
+        "category": "boundary_size",
+        "passed": true,
+        "detail": "size=4x4, status=Unique, certs=3, elapsed_ms=0"
+      },
+      {
+        "check_id": "boundary_2x3",
+        "category": "boundary_size",
+        "passed": true,
+        "detail": "size=6x6, status=Unique, certs=3, elapsed_ms=0"
+      },
+      {
+        "check_id": "boundary_3x4",
+        "category": "boundary_size",
+        "passed": true,
+        "detail": "size=12x12, status=Unique, certs=3, elapsed_ms=0"
+      },
+      {
+        "check_id": "boundary_4x4",
+        "category": "boundary_size",
+        "passed": true,
+        "detail": "size=16x16, status=Unique, certs=3, elapsed_ms=0"
+      },
+      {
+        "check_id": "boundary_5x5",
+        "category": "boundary_size",
+        "passed": true,
+        "detail": "size=25x25, status=Unique, certs=2, elapsed_ms=0"
+      },
+      {
+        "check_id": "boundary_6x6",
+        "category": "boundary_size",
+        "passed": true,
+        "detail": "size=36x36, status=Unique, certs=2, elapsed_ms=0"
+      },
+      {
+        "check_id": "cancel_9x9_cp",
+        "category": "cancellation",
+        "passed": true,
+        "detail": "status=Cancelled, certs=1"
+      },
+      {
+        "check_id": "cancel_9x9_dlx",
+        "category": "cancellation",
+        "passed": true,
+        "detail": "status=Cancelled, certs=1"
+      },
+      {
+        "check_id": "cancel_9x9_sat",
+        "category": "cancellation",
+        "passed": true,
+        "detail": "status=Cancelled, certs=1"
+      },
+      {
+        "check_id": "tight_budget_16x16",
+        "category": "budget_bound",
+        "passed": true,
+        "detail": "status=BudgetExceeded, nodes=25"
+      },
+      {
+        "check_id": "tight_budget_25x25",
+        "category": "budget_bound",
+        "passed": true,
+        "detail": "status=BudgetExceeded, nodes=25"
+      },
+      {
+        "check_id": "invalid_36x36_in_standard25",
+        "category": "static_validation",
+        "passed": true,
+        "detail": "valid=false, codes=2"
+      },
+      {
+        "check_id": "invalid_overlapping_cages",
+        "category": "static_validation",
+        "passed": true,
+        "detail": "valid=false, diags=[ValidationDiagnostic { code: KillerOverlappingCages, message: \"cell 1 belongs to multiple killer cages while allow_overlapping_cages is false\", cell_indices: [1], constraint_id: Some(\"k2\") }]"
+      },
+      {
+        "check_id": "invalid_impossible_killer_sum",
+        "category": "static_validation",
+        "passed": true,
+        "detail": "valid=false, diags=[ValidationDiagnostic { code: KillerImpossibleSum, message: \"killer cage 'impossible_sum' target 18 is outside feasible range [3, 17] for length 2\", cell_indices: [0, 1], constraint_id: Some(\"impossible_sum\") }]"
+      },
+      {
+        "check_id": "invalid_disconnected_jigsaw_ortho4",
+        "category": "static_validation",
+        "passed": true,
+        "detail": "valid=false, diags=[ValidationDiagnostic { code: JigsawDisconnected, message: \"jigsaw region 1 violates Orthogonal4 connectivity policy\", cell_indices: [1, 2, 3, 15], constraint_id: None }, ValidationDiagnostic { code: JigsawDisconnected, message: \"jigsaw region 4 violates Orthogonal4 connectivity policy\", cell_indices: [0, 12, 13, 14], constraint_id: None }]"
+      },
+      {
+        "check_id": "valid_disconnected_jigsaw_unconstrained",
+        "category": "static_validation",
+        "passed": true,
+        "detail": "valid=true, diags=[]"
+      },
+      {
+        "check_id": "invalid_anti_knight_given_conflict",
+        "category": "static_validation",
+        "passed": true,
+        "detail": "valid=false, diags=[ValidationDiagnostic { code: DuplicateGivenInHouse, message: \"duplicate given 7 in Block 1 at R1C1 and R3C2\", cell_indices: [0, 19], constraint_id: Some(\"Block 1\") }, ValidationDiagnostic { code: DuplicateGivenAntiKnight, message: \"anti-knight conflict between given cells 0 and 19 with value 7\", cell_indices: [0, 19], constraint_id: None }]"
+      },
+      {
+        "check_id": "invalid_thermo_and_arrow_shape",
+        "category": "static_validation",
+        "passed": true,
+        "detail": "valid=false, diag_count=2"
+      },
+      {
+        "check_id": "corrupt_cert_hash",
+        "category": "malformed_cert",
+        "passed": true,
+        "detail": "cert_hash mismatch: cert has 0000deadbeef, computed 33445639e7c31de0af292a55eafa4380ee6c9ebcdaa5b3752c8f5ee6617f6ec9"
+      },
+      {
+        "check_id": "corrupt_puzzle_hash",
+        "category": "malformed_cert",
+        "passed": true,
+        "detail": "puzzle_hash mismatch: cert has wrong_puzzle_hash, spec has 7396ea467c81ee7eb3bc8e426dd7ba3da257a9ac6e89769cead46b3dc0f6d0bf"
+      },
+      {
+        "check_id": "corrupt_existence_digit",
+        "category": "malformed_cert",
+        "passed": true,
+        "detail": "direct rule violation [symbol_bounds]: cell 1 has out-of-range value 9 (expected 1..=4)"
+      },
+      {
+        "check_id": "corrupt_given_mismatch",
+        "category": "malformed_cert",
+        "passed": true,
+        "detail": "direct rule violation [row_1]: row_1 has duplicate or invalid symbol 2 at cell 1"
+      },
+      {
+        "check_id": "corrupt_schema_version",
+        "category": "malformed_cert",
+        "passed": true,
+        "detail": "unsupported schema_version 'grid-logic/v99'"
+      },
+      {
+        "check_id": "corrupt_trace_hash",
+        "category": "malformed_cert",
+        "passed": true,
+        "detail": "trace_hash integrity mismatch"
+      },
+      {
+        "check_id": "corrupt_missing_blocked_solution",
+        "category": "malformed_cert",
+        "passed": true,
+        "detail": "blocked_search_trace does not block the certified witness solution"
+      },
+      {
+        "check_id": "corrupt_missing_branch_exhausted",
+        "category": "malformed_cert",
+        "passed": true,
+        "detail": "trace checkpoint count 3 disagrees with coverage.total_checkpoints 4"
+      },
+      {
+        "check_id": "corrupt_uniqueness_on_multi",
+        "category": "malformed_cert",
+        "passed": true,
+        "detail": "uniqueness falsified: independent tiny oracle found an alternative solution"
+      },
+      {
+        "check_id": "corrupt_count_witness_mismatch",
+        "category": "malformed_cert",
+        "passed": true,
+        "detail": "count claim 2 does not match 1 witness(es)"
+      },
+      {
+        "check_id": "corrupt_count_duplicate_witness",
+        "category": "malformed_cert",
+        "passed": true,
+        "detail": "duplicate witness at index 1"
+      },
+      {
+        "check_id": "corrupt_fabricated_unsat",
+        "category": "malformed_cert",
+        "passed": true,
+        "detail": "trace checkpoint count 1 disagrees with coverage.total_checkpoints 0"
+      }
+    ]
+  }
+}

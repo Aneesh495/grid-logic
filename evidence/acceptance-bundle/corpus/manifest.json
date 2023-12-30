@@ -1,0 +1,36 @@
+{
+  "schema_version": "grid-logic/v1",
+  "sha256": "894edf54caec56fac17286d635413772cd3c13b570e495c55cacb3b29555e6d1",
+  "payload": {
+    "schema_version": "grid-logic/v1",
+    "base_seed": 20261212,
+    "total_requested": 5015,
+    "total_verified": 5015,
+    "elapsed_ms": 136072,
+    "dataset_sha256": "2511b96cb91487bf791212b60ebd60bab432d584f4f041c8222dcfb6cca47c93",
+    "by_slice": {
+      "anti_knight_9x9": 450,
+      "arrow_9x9": 300,
+      "classic_4x4": 350,
+      "classic_6x6": 500,
+      "classic_9x9": 1400,
+      "diagonal_9x9": 550,
+      "diagonal_killer_9x9": 100,
+      "extended_36x36": 2,
+      "hex_16x16": 20,
+      "jigsaw_6x6": 450,
+      "killer_9x9": 450,
+      "mega_25x25": 8,
+      "rect_12x12": 35,
+      "thermometer_9x9": 400
+    },
+    "by_difficulty": {
+      "Beginner": 2099,
+      "Easy": 435,
+      "Expert": 611,
+      "Hard": 236,
+      "Master": 779,
+      "Medium": 855
+    }
+  }
+}

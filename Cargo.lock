@@ -206,6 +206,23 @@ dependencies = [
 ]
 
 [[package]]
+name = "gl-acceptance"
+version = "1.0.0"
+dependencies = [
+ "clap",
+ "gl-core",
+ "gl-generator",
+ "gl-ocr",
+ "gl-server",
+ "gl-solver",
+ "gl-tutor",
+ "gl-verifier",
+ "serde",
+ "serde_json",
+ "sha2",
+]
+
+[[package]]
 name = "gl-cli"
 version = "1.0.0"
 dependencies = [

@@ -1,0 +1,116 @@
+{
+  "schema_version": "grid-logic/v1",
+  "sha256": "90dfc9e14359d86b77e1b649ae7db22157db6375b759fbfc1d11a2ab5a90c5ff",
+  "payload": {
+    "schema_version": "grid-logic/v1",
+    "run_id": "gl-run-20261212",
+    "seed": 20261212,
+    "os": "macos",
+    "arch": "aarch64",
+    "cpu_threads": 8,
+    "total_elapsed_ms": 141122,
+    "gates": [
+      {
+        "gate_id": "variant_semantics_and_validation",
+        "attempted": 8,
+        "completed": 8,
+        "passed": 8,
+        "failed": 0,
+        "elapsed_ms": 25,
+        "status": "passed"
+      },
+      {
+        "gate_id": "crosscheck_10k_and_large_cancel",
+        "attempted": 10002,
+        "completed": 10002,
+        "passed": 10002,
+        "failed": 0,
+        "elapsed_ms": 2475,
+        "status": "passed"
+      },
+      {
+        "gate_id": "holdout_oracle_match",
+        "attempted": 12,
+        "completed": 12,
+        "passed": 12,
+        "failed": 0,
+        "elapsed_ms": 2046,
+        "status": "passed"
+      },
+      {
+        "gate_id": "seeded_verified_corpus",
+        "attempted": 5015,
+        "completed": 5015,
+        "passed": 5015,
+        "failed": 0,
+        "elapsed_ms": 136148,
+        "status": "passed"
+      },
+      {
+        "gate_id": "integrated_demo_and_ocr",
+        "attempted": 2,
+        "completed": 2,
+        "passed": 2,
+        "failed": 0,
+        "elapsed_ms": 244,
+        "status": "passed"
+      },
+      {
+        "gate_id": "adversarial_boundaries_and_certificates",
+        "attempted": 30,
+        "completed": 30,
+        "passed": 30,
+        "failed": 0,
+        "elapsed_ms": 131,
+        "status": "passed"
+      }
+    ],
+    "files": [
+      {
+        "relative_path": "variant_exhaustive_report.json",
+        "sha256": "d1baf6efcaa80ff5a037385b713f0f2636286ef8837683d97350202d2d809a77",
+        "bytes": 1047
+      },
+      {
+        "relative_path": "crosscheck_summary.json",
+        "sha256": "8f6bf690ccc7f030dc3dff27c72618602b7e7a75316a9b52c27da55b19ea1cf3",
+        "bytes": 930
+      },
+      {
+        "relative_path": "holdout_results.json",
+        "sha256": "9686f404fa64c53eb21a21a13a948351d482f40d991139b8b23d2c754e80fea6",
+        "bytes": 2112065
+      },
+      {
+        "relative_path": "corpus/manifest.json",
+        "sha256": "74959121cf1924aac4b1d1ac6f6123c48512c5f5cee1bd5e88ae80429d554dcf",
+        "bytes": 926
+      },
+      {
+        "relative_path": "corpus/corpus.jsonl",
+        "sha256": "2511b96cb91487bf791212b60ebd60bab432d584f4f041c8222dcfb6cca47c93",
+        "bytes": 6749241
+      },
+      {
+        "relative_path": "demo_bundle.json",
+        "sha256": "2b5d52d8800ee3d4ba66230832645dfb5f69c02741843b906694348874b66d39",
+        "bytes": 17777
+      },
+      {
+        "relative_path": "ocr_check.json",
+        "sha256": "ee3461045747b26adad673439955b2410b2f2ab420c7f50790e605449f8ca44c",
+        "bytes": 196
+      },
+      {
+        "relative_path": "perf_metrics.json",
+        "sha256": "d73b244dde7e4d965c6b8967a7318ea7e85fe733c930ff34351f7a50584e98e0",
+        "bytes": 445
+      },
+      {
+        "relative_path": "adversarial_report.json",
+        "sha256": "5d8862997826b213df5ea2bae024bc52135a4fd9a85036127245498ac331088e",
+        "bytes": 7097
+      }
+    ]
+  }
+}

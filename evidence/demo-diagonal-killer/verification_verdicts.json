@@ -1,0 +1,24 @@
+{
+  "schema_version": "grid-logic/v1",
+  "sha256": "9c0b88db71491abe234df11f03d4314a2ce7519bad656dabdbf7343c23d47646",
+  "payload": [
+    {
+      "accepted": true,
+      "reason": "existence certificate solution verified directly",
+      "checked_oracle_replay": false,
+      "errors": []
+    },
+    {
+      "accepted": true,
+      "reason": "uniqueness certificate verified",
+      "checked_oracle_replay": true,
+      "errors": []
+    },
+    {
+      "accepted": true,
+      "reason": "count certificate verified",
+      "checked_oracle_replay": true,
+      "errors": []
+    }
+  ]
+}

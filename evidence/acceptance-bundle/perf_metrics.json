@@ -1,0 +1,16 @@
+{
+  "schema_version": "grid-logic/v1",
+  "sha256": "ab8536ae1c1bf39aea793d011c238c70e3685ed2d548882872af2180f11c2022",
+  "payload": {
+    "process_rss_kb": 134320,
+    "process_cpu_time_raw": "3:46.90",
+    "interactive_tutor_step_us": 216,
+    "interactive_solve_demo_ms": 1,
+    "proof_verify_us": 880,
+    "hard_9x9_dlx_us": 3835,
+    "hard_9x9_cp_us": 15052,
+    "hard_9x9_sat_ms": 36,
+    "size_16x16_ms": 14,
+    "size_25x25_ms": 115
+  }
+}

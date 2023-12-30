@@ -1,0 +1,40 @@
+{
+  "accepted": true,
+  "manifest_run_id": "gl-run-20261212",
+  "files_checked": 9,
+  "holdouts_replayed": 12,
+  "corpus_records_replayed": 619,
+  "negative_controls": [
+    {
+      "control_id": "NC-1-mutated-solution",
+      "description": "Mutate solution witness with recomputed cert_hash and manifest SHA-256",
+      "rejected_as_expected": true,
+      "verifier_reason": "demo certificate rejected: direct rule violation [col_1]: col_1 has duplicate or invalid symbol 1 at cell 27"
+    },
+    {
+      "control_id": "NC-2-missed-alternative",
+      "description": "Claim uniqueness on ambiguous puzzle with recomputed trace/cert/manifest hashes",
+      "rejected_as_expected": true,
+      "verifier_reason": "holdout 'multi_9x9_16clue' certificate rejected by verifier: uniqueness falsified: independent tiny oracle found an alternative solution"
+    },
+    {
+      "control_id": "NC-3-forged-unsat",
+      "description": "Forge UNSAT certificate on solvable multi-variant puzzle with valid hashes",
+      "rejected_as_expected": true,
+      "verifier_reason": "holdout 'combo_4x4_unique' certificate rejected by verifier: unsat claim falsified: independent tiny oracle found a valid solution"
+    },
+    {
+      "control_id": "NC-4-false-elimination",
+      "description": "Inject unsound elimination of true solution symbol into deduction log",
+      "rejected_as_expected": true,
+      "verifier_reason": "demo deduction emitted unsound elimination (0, 9)"
+    },
+    {
+      "control_id": "NC-5-rollup-failure",
+      "description": "Record gate failure in rollup and verify bundle verifier rejects even with valid hashes",
+      "rejected_as_expected": true,
+      "verifier_reason": "gate 'variant_semantics_and_validation' not cleanly passed (status=passed, passed=8/8, failed=1)"
+    }
+  ],
+  "errors": []
+}

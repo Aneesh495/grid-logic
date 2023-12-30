@@ -1,0 +1,25 @@
+{
+  "schema_version": "grid-logic/v1",
+  "sha256": "18639801bfa7a595e414e7752d7154de18dd810a5e98c2b344165e98aae81a4d",
+  "payload": {
+    "schema_version": "grid-logic/v1",
+    "puzzle_id": "gl-9540ff92a299df16",
+    "puzzle_hash": "9540ff92a299df16b3830ecc15faf5654daeb43ad5d0669326d8bbabc991fc96",
+    "variants": [
+      "classic",
+      "diagonal",
+      "killer"
+    ],
+    "killer_cages": 26,
+    "givens_count": 21,
+    "checked_deductions_count": 2,
+    "deduction_techniques": [
+      "Hidden Single",
+      "Hidden Single"
+    ],
+    "solve_status": "unique",
+    "all_verdicts_accepted": true,
+    "solution_compact": "918572346365481927274936518189247653532619874647853291853124769791365482426798135",
+    "elapsed_ms": 67
+  }
+}

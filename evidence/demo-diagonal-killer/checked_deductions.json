@@ -1,0 +1,48 @@
+{
+  "schema_version": "grid-logic/v1",
+  "sha256": "00d80eedb8fcd7e2718dcacc98aaf069fb993bb9ef3edc28f7ae3b30a283dd2a",
+  "payload": [
+    {
+      "step_index": 1,
+      "technique": "hidden_single",
+      "tier": "basic",
+      "weight": 2,
+      "placements": [
+        {
+          "cell": 1,
+          "symbol": 1
+        }
+      ],
+      "eliminations": [],
+      "highlight_cells": [
+        1
+      ],
+      "highlight_houses": [
+        "Col 2"
+      ],
+      "links": [],
+      "explanation": "Hidden Single in Col 2: R1C2 is the only cell where symbol 1 can go."
+    },
+    {
+      "step_index": 2,
+      "technique": "hidden_single",
+      "tier": "basic",
+      "weight": 2,
+      "placements": [
+        {
+          "cell": 47,
+          "symbol": 7
+        }
+      ],
+      "eliminations": [],
+      "highlight_cells": [
+        47
+      ],
+      "highlight_houses": [
+        "Col 3"
+      ],
+      "links": [],
+      "explanation": "Hidden Single in Col 3: R6C3 is the only cell where symbol 7 can go."
+    }
+  ]
+}
