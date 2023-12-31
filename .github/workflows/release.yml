@@ -1,0 +1,119 @@
+name: Release
+
+on:
+  push:
+    tags:
+      - "v*"
+
+permissions:
+  contents: write
+
+env:
+  CARGO_TERM_COLOR: always
+
+jobs:
+  build-assets:
+    name: Build ${{ matrix.target }}
+    strategy:
+      matrix:
+        include:
+          - os: ubuntu-latest
+            target: x86_64-unknown-linux-gnu
+            archive: grid-logic-${{ github.ref_name }}-linux-x86_64.tar.gz
+          - os: macos-14
+            target: aarch64-apple-darwin
+            archive: grid-logic-${{ github.ref_name }}-macos-aarch64.tar.gz
+    runs-on: ${{ matrix.os }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: dtolnay/rust-toolchain@stable
+      - uses: Swatinem/rust-cache@v2
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "20"
+          cache: npm
+          cache-dependency-path: web/package-lock.json
+
+      - name: Build web frontend bundle
+        working-directory: web
+        run: |
+          npm ci
+          npm run build
+          npm test -- --run
+
+      - name: Build release binaries and run acceptance pilot
+        run: |
+          cargo build --release --workspace
+          cargo test --release -p gl-acceptance
+
+      - name: Run integrated demo, benchmarks, and release acceptance pilot
+        run: |
+          ./target/release/grid-logic demo --out evidence/release-demo
+          ./target/release/grid-logic bench --out evidence/release-bench
+          ./target/release/gl-acceptance run --out evidence/release-acceptance --crosscheck-count 100 --full-corpus false > evidence/release-acceptance-manifest.json
+          ./target/release/gl-acceptance verify --bundle evidence/release-acceptance > evidence/release-acceptance-verify.json
+
+      - name: Package release tarball and SHA-256 digest
+        shell: bash
+        run: |
+          STAGE="dist/${{ github.ref_name }}-${{ matrix.target }}"
+          mkdir -p "$STAGE/web" "$STAGE/evidence"
+          cp target/release/grid-logic "$STAGE/"
+          cp target/release/gl-acceptance "$STAGE/"
+          cp -r web/dist "$STAGE/web/dist"
+          cp README.md LICENSE "$STAGE/"
+          cp -r evidence/release-demo "$STAGE/evidence/demo"
+          cp -r evidence/release-bench "$STAGE/evidence/bench"
+          cp evidence/release-acceptance-manifest.json "$STAGE/evidence/"
+          cp evidence/release-acceptance-verify.json "$STAGE/evidence/"
+          tar -czf "dist/${{ matrix.archive }}" -C "$STAGE" .
+          (cd dist && (sha256sum "${{ matrix.archive }}" || shasum -a 256 "${{ matrix.archive }}") > "${{ matrix.archive }}.sha256")
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: release-${{ matrix.target }}
+          path: |
+            dist/*.tar.gz
+            dist/*.sha256
+
+  publish-release:
+    name: Publish GitHub Release
+    needs: build-assets
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/download-artifact@v4
+        with:
+          path: artifacts
+          merge-multiple: true
+
+      - name: Combine SHA-256 manifest
+        run: |
+          cd artifacts
+          cat *.sha256 > SHA256SUMS.txt
+          sha256sum -c SHA256SUMS.txt || shasum -a 256 -c SHA256SUMS.txt
+
+      - name: Create Release Notes from tag
+        run: |
+          cat > release-notes.md <<'EOF'
+          ## Grid Logic ${{ github.ref_name }}
+
+          Standalone Sudoku constraint engine, exact solver (Knuth DLX, built-in CDCL SAT with RUP proofs, and reversible CP trail solvers), independent verifier, non-peeking human deduction tutor, deterministic seeded corpus generator, OCR importer, and interactive web Puzzle Lab.
+
+          ### Included Assets
+          - Prebuilt `grid-logic` and `gl-acceptance` release binaries paired with the built `web/dist` static bundle for `linux-x86_64` and `macos-aarch64`.
+          - Verified demo and benchmark outputs captured during the release build.
+          - Combined `SHA256SUMS.txt` checksum manifest for integrity verification.
+          EOF
+
+      - name: Publish GitHub Release
+        uses: softprops/action-gh-release@v2
+        with:
+          tag_name: ${{ github.ref_name }}
+          name: "Grid Logic ${{ github.ref_name }}"
+          body_path: release-notes.md
+          draft: false
+          prerelease: false
+          files: |
+            artifacts/*.tar.gz
+            artifacts/SHA256SUMS.txt
