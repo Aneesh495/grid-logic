@@ -12,4 +12,4 @@
 | CLI & Server (`gl-cli`, `gl-server`) | Complete | HTTP API, static asset hosting, atomic session store, cancellation registry, Unicode CLI renderer |
 | Interactive Lab (`web/`) | Complete | Accessible grid, pointer drag-to-draw constraints, OCR editable confidence, branching history, offline solver/tutor fallback |
 | Acceptance & E2E Verification | Complete | 6 gates passed (10,002 cross-check, 5,015 corpus, 12 holdouts, 30 adversarial), 5 negative controls rejected, Playwright E2E clean |
-| GitHub Release | In Progress | Finalizing CI/Release workflows and publishing verified `v1.0.0` release |
+| GitHub Release | Complete | Automated v1.0.0 multi-platform release published via GitHub Actions (`release.yml`) |
