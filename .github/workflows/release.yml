@@ -20,9 +20,6 @@ jobs:
           - os: ubuntu-latest
             target: x86_64-unknown-linux-gnu
             archive: grid-logic-${{ github.ref_name }}-linux-x86_64.tar.gz
-          - os: macos-14
-            target: aarch64-apple-darwin
-            archive: grid-logic-${{ github.ref_name }}-macos-aarch64.tar.gz
     runs-on: ${{ matrix.os }}
     steps:
       - uses: actions/checkout@v4
@@ -101,7 +98,7 @@ jobs:
           Standalone Sudoku constraint engine, exact solver (Knuth DLX, built-in CDCL SAT with RUP proofs, and reversible CP trail solvers), independent verifier, non-peeking human deduction tutor, deterministic seeded corpus generator, OCR importer, and interactive web Puzzle Lab.
 
           ### Included Assets
-          - Prebuilt `grid-logic` and `gl-acceptance` release binaries paired with the built `web/dist` static bundle for `linux-x86_64` and `macos-aarch64`.
+          - Prebuilt `grid-logic` and `gl-acceptance` release binaries paired with the built `web/dist` static bundle for `linux-x86_64`.
           - Verified demo and benchmark outputs captured during the release build.
           - Combined `SHA256SUMS.txt` checksum manifest for integrity verification.
           EOF
