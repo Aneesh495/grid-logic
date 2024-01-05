@@ -43,11 +43,11 @@ jobs:
           cargo build --release --workspace
           cargo test --release -p gl-acceptance
 
-      - name: Run integrated demo, benchmarks, and release acceptance pilot
+      - name: Run integrated demo, benchmarks, and release acceptance verification
         run: |
           ./target/release/grid-logic demo --out evidence/release-demo
           ./target/release/grid-logic bench --out evidence/release-bench
-          ./target/release/gl-acceptance run --out evidence/release-acceptance --crosscheck-count 100 --full-corpus false > evidence/release-acceptance-manifest.json
+          ./target/release/gl-acceptance run --out evidence/release-acceptance --seed 20261212 > evidence/release-acceptance-manifest.json
           ./target/release/gl-acceptance verify --bundle evidence/release-acceptance > evidence/release-acceptance-verify.json
 
       - name: Package release tarball and SHA-256 digest
