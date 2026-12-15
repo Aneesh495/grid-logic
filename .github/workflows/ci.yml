@@ -59,7 +59,7 @@ jobs:
         run: |
           git fetch --depth=1 origin "$BASE_SHA"
           scratch=$(mktemp -d)
-          git archive "$BASE_SHA" web | tar -x -C "$scratch"
+          git -C .. archive "$BASE_SHA" web | tar -x -C "$scratch"
           (cd "$scratch/web"; npm ci; npm run build)
           (cd "$scratch/web"; exec node node_modules/vite/bin/vite.js preview --host 127.0.0.1 --port 4174 --strictPort) &
           server=$!
