@@ -46,8 +46,27 @@ jobs:
       - name: Exercise paste import in Chromium
         working-directory: web
         run: |
-          npm run preview -- --host 127.0.0.1 --port 4173 --strictPort &
+          node node_modules/vite/bin/vite.js preview --host 127.0.0.1 --port 4173 --strictPort &
           server=$!
           trap 'kill "$server" 2>/dev/null || true' EXIT
           curl --fail --silent --show-error --retry 10 --retry-connrefused --retry-delay 1 http://127.0.0.1:4173/ >/dev/null
           node browser/paste-import.browser.mjs
+      - name: Confirm the browser regression fails on the original base
+        if: github.event_name == 'pull_request' && github.event.pull_request.base.sha == 'bfb7ef89ccf6d9ddfe5c5e9d072c38c1ba8a4381'
+        working-directory: web
+        env:
+          BASE_SHA: ${{ github.event.pull_request.base.sha }}
+        run: |
+          git fetch --depth=1 origin "$BASE_SHA"
+          scratch=$(mktemp -d)
+          git archive "$BASE_SHA" web | tar -x -C "$scratch"
+          (cd "$scratch/web"; npm ci; npm run build)
+          (cd "$scratch/web"; exec node node_modules/vite/bin/vite.js preview --host 127.0.0.1 --port 4174 --strictPort) &
+          server=$!
+          trap 'kill "$server" 2>/dev/null || true; rm -rf "$scratch"' EXIT
+          curl --fail --silent --show-error --retry 10 --retry-connrefused --retry-delay 1 http://127.0.0.1:4174/ >/dev/null
+          if node browser/paste-import.browser.mjs http://127.0.0.1:4174 >"$scratch/result" 2>&1; then
+            echo "The unpatched browser unexpectedly passed"; exit 1
+          fi
+          cat "$scratch/result"
+          grep -q 'Error: Incomplete JSON was not rejected with an inline error' "$scratch/result"
