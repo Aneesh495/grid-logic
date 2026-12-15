@@ -47,6 +47,17 @@ describe("Branching history and puzzle codecs", () => {
     expect(h.nodes[h.activeId].label).toBe("Branch B");
   });
 
+  it("reports an incomplete JSON puzzle before replacing the current grid", () => {
+    const base = createEmptySpec(2, 2);
+    const valid = JSON.stringify(base);
+    expect(parseCompactIntoSpec(valid, base)).toEqual(base);
+    expect(() => parseCompactIntoSpec('{"dims":{},"givens":[]}', base))
+      .toThrow("Invalid JSON puzzle specification");
+    const { variants: _variants, ...withoutVariants } = base;
+    expect(() => parseCompactIntoSpec(JSON.stringify(withoutVariants), base))
+      .toThrow("Invalid JSON puzzle specification");
+  });
+
   it("round-trips compact 81-char grid and computes knight peers", () => {
     const base = createEmptySpec(3, 3);
     const s =

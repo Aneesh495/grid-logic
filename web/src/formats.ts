@@ -31,11 +31,22 @@ export function formatCompactGrid(grid: number[], size: number): string {
 export function parseCompactIntoSpec(text: string, base: PuzzleSpec): PuzzleSpec {
   const trimmed = text.trim();
   if (trimmed.startsWith("{")) {
-    const parsed = JSON.parse(trimmed) as PuzzleSpec;
-    if (!parsed.dims || !Array.isArray(parsed.givens)) {
+    const parsed = JSON.parse(trimmed) as Partial<PuzzleSpec>;
+    const dims = parsed.dims;
+    const layout = dims?.layout;
+    const size = dims?.size;
+    if (
+      typeof size !== "number" || !Number.isInteger(size) || size < 2 || size > 64 ||
+      !layout || (layout.kind !== "rectangular" && layout.kind !== "jigsaw") ||
+      !Array.isArray(parsed.givens) || parsed.givens.length !== size * size ||
+      !parsed.variants || typeof parsed.variants !== "object" || Array.isArray(parsed.variants) ||
+      !parsed.profile || typeof parsed.profile !== "object" || Array.isArray(parsed.profile) ||
+      !Array.isArray(parsed.killer_cages) || !Array.isArray(parsed.thermometers) ||
+      !Array.isArray(parsed.arrows)
+    ) {
       throw new Error("Invalid JSON puzzle specification");
     }
-    return parsed;
+    return parsed as PuzzleSpec;
   }
 
   const size = base.dims.size;
