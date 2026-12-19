@@ -142,3 +142,25 @@ fn curated_holdouts_and_crosscheck_synthesis_validate() {
     let summary = summarize_calibration(&[cal]);
     assert_eq!(summary.count, 1);
 }
+
+#[test]
+fn zero_or_oversized_block_dimensions_are_rejected_without_panicking() {
+    for (block_rows, block_cols) in [(0, 9), (9, 0), (0, 0), (100_000, 1), (9, 8), (usize::MAX, 2)] {
+        let cfg = GenerateConfig {
+            block_rows,
+            block_cols,
+            ..GenerateConfig::default()
+        };
+        let result = generate_puzzle(&cfg);
+        assert!(
+            result.is_err(),
+            "expected {block_rows}x{block_cols} blocks to be rejected"
+        );
+    }
+    let ok = GenerateConfig {
+        block_rows: 2,
+        block_cols: 2,
+        ..GenerateConfig::default()
+    };
+    assert!(generate_puzzle(&ok).is_ok());
+}

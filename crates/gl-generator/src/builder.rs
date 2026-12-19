@@ -55,7 +55,27 @@ pub struct GeneratedPuzzle {
 
 /// Generates a deterministic, uniquely solvable, verified puzzle from `config`.
 pub fn generate_puzzle(config: &GenerateConfig) -> Result<GeneratedPuzzle, String> {
-    let size = config.block_rows * config.block_cols;
+    if config.block_rows == 0 || config.block_cols == 0 {
+        return Err(format!(
+            "block dimensions must be at least 1, got {}x{}",
+            config.block_rows, config.block_cols
+        ));
+    }
+    let size = config
+        .block_rows
+        .checked_mul(config.block_cols)
+        .ok_or_else(|| {
+            format!(
+                "block dimensions {}x{} overflow the grid size",
+                config.block_rows, config.block_cols
+            )
+        })?;
+    if size > gl_core::coords::EXTENDED_MAX_SIZE {
+        return Err(format!(
+            "grid size {size} exceeds the largest supported grid of {}",
+            gl_core::coords::EXTENDED_MAX_SIZE
+        ));
+    }
     if size < 4 {
         return generate_small_or_custom(config);
     }
