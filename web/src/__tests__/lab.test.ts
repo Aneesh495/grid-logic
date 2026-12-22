@@ -58,6 +58,19 @@ describe("Branching history and puzzle codecs", () => {
       .toThrow("Invalid JSON puzzle specification");
   });
 
+  it("rejects malformed JSON given values before changing the puzzle", () => {
+    const base = createEmptySpec(2, 2);
+    for (const invalid of [null, "2", false, -1, 5, 1.5]) {
+      const givens = [...base.givens];
+      expect(() => parseCompactIntoSpec(JSON.stringify({
+        ...base, givens: [invalid, ...givens.slice(1)],
+      }), base)).toThrow("Invalid JSON puzzle specification");
+    }
+    expect(parseCompactIntoSpec(JSON.stringify({
+      ...base, givens: [4, ...base.givens.slice(1)],
+    }), base).givens[0]).toBe(4);
+  });
+
   it("round-trips compact 81-char grid and computes knight peers", () => {
     const base = createEmptySpec(3, 3);
     const s =

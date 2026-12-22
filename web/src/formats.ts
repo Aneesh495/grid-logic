@@ -39,6 +39,7 @@ export function parseCompactIntoSpec(text: string, base: PuzzleSpec): PuzzleSpec
       typeof size !== "number" || !Number.isInteger(size) || size < 2 || size > 64 ||
       !layout || (layout.kind !== "rectangular" && layout.kind !== "jigsaw") ||
       !Array.isArray(parsed.givens) || parsed.givens.length !== size * size ||
+      parsed.givens.some((value) => !Number.isInteger(value) || value < 0 || value > size) ||
       !parsed.variants || typeof parsed.variants !== "object" || Array.isArray(parsed.variants) ||
       !parsed.profile || typeof parsed.profile !== "object" || Array.isArray(parsed.profile) ||
       !Array.isArray(parsed.killer_cages) || !Array.isArray(parsed.thermometers) ||
