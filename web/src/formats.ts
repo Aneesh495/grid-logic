@@ -87,6 +87,11 @@ export function createEmptySpec(
   blockCols: number,
   jigsaw = false
 ): PuzzleSpec {
+  if (!Number.isSafeInteger(blockRows) || !Number.isSafeInteger(blockCols) ||
+      blockRows < 1 || blockCols < 1 || blockRows > 64 || blockCols > 64 ||
+      blockRows * blockCols < 2 || blockRows * blockCols > 64) {
+    throw new Error("Invalid block dimensions: expected integral positive sides and size 2..64");
+  }
   const size = blockRows * blockCols;
   const total = size * size;
   const regions: number[] = [];
