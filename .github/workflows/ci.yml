@@ -47,6 +47,7 @@ jobs:
           npm ci
           npm run build
           npm test -- --run
+          node --test browser/startup-contract.mjs
       - name: Exercise paste import in Chromium
         working-directory: web
         run: |
