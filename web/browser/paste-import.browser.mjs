@@ -4,6 +4,7 @@ import { mkdtemp, readFile, rm } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { setTimeout as delay } from "node:timers/promises";
+import { waitForPort } from "./startup.mjs";
 
 async function until(check, reason) {
   const end = Date.now() + 10_000;
@@ -19,18 +20,27 @@ const profile = await mkdtemp(join(tmpdir(), "grid-chrome-"));
 const chrome = spawn(process.env.CHROME_BIN || "google-chrome", [
   "--headless", "--no-first-run", "--disable-dev-shm-usage", "--remote-debugging-port=0",
   `--user-data-dir=${profile}`, "about:blank",
-], { stdio: "ignore" });
+], { stdio: ["ignore", "ignore", "pipe"] });
+let launchError = null;
+let stderr = "";
+chrome.stderr.on("data", bytes => { stderr = (stderr + bytes.toString()).slice(-4000); });
+chrome.once("error", error => { launchError = error.message; });
 const closed = new Promise((resolve) => {
   chrome.once("error", resolve);
   chrome.once("close", resolve);
 });
 let socket;
 try {
-  const port = await until(async () => {
-    if (chrome.exitCode !== null) throw new Error("Chromium exited during startup");
-    try { return (await readFile(join(profile, "DevToolsActivePort"), "utf8")).split("\n")[0]; }
-    catch (error) { if (error.code !== "ENOENT") throw error; }
-  }, "Chromium did not start");
+  const port = await waitForPort({
+    read: async () => {
+      try { return await readFile(join(profile, "DevToolsActivePort"), "utf8"); }
+      catch (error) { if (error.code !== "ENOENT") throw error; return ""; }
+    },
+    failure: () => launchError ? `Chromium spawn failed: ${launchError}` :
+      chrome.exitCode !== null || chrome.signalCode !== null
+        ? `Chromium exited during startup: ${chrome.exitCode ?? chrome.signalCode}\n${stderr}`
+        : null,
+  }).catch(error => { throw new Error(`${error.message}\n${stderr}`); });
   const pages = await (await fetch(`http://127.0.0.1:${port}/json/list`)).json();
   socket = new WebSocket(pages.find((page) => page.type === "page").webSocketDebuggerUrl);
   await new Promise((resolve, reject) => {
