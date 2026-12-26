@@ -151,3 +151,92 @@ mod permutation_tests {
         assert_eq!(permute_band_rows(&moved, &rows, &cols).unwrap(), spec);
     }
 }
+
+/// Exact geometric clue-mask orbit counts, by the number of filled cells.
+/// These count unconstrained binary clue patterns, not Sudoku solutions or
+/// puzzle uniqueness classes. The effective action deduplicates coincident
+/// transformations on a one-cell square.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct CluePatternOrbitCounts {
+    pub effective_group_order: usize,
+    pub fixed_by_clues: Vec<Vec<u128>>,
+    pub orbits_by_clues: Vec<u128>,
+}
+
+/// A fixed mask is constant on each permutation cycle. The coefficient of
+/// x^k in the product of (1+x^cycle_length) counts fixed k-clue masks.
+/// Burnside then gives exact orbit counts, including nonfree patterns.
+pub fn count_geometric_clue_patterns(size: usize) -> Option<CluePatternOrbitCounts> {
+    if !(1..=9).contains(&size) { return None; }
+    let cells = size * size;
+    let permutations: std::collections::BTreeSet<Vec<usize>> = D4Transform::ALL
+        .iter().map(|t| (0..cells).map(|i| t.map_index(i,size)).collect()).collect();
+    let group = permutations.len();
+    let mut fixed = Vec::new();
+    for permutation in permutations {
+        let mut seen = vec![false; cells];
+        let mut counts = vec![0_u128; cells + 1];
+        counts[0] = 1;
+        for i in 0..cells {
+            if seen[i] { continue; }
+            let mut j = i;
+            let mut length = 0;
+            while !seen[j] {
+                seen[j] = true;
+                length += 1;
+                j = permutation[j];
+            }
+            for k in (length..=cells).rev() {
+                counts[k] += counts[k-length];
+            }
+        }
+        fixed.push(counts);
+    }
+    let mut orbits = Vec::with_capacity(cells + 1);
+    for k in 0..=cells {
+        let sum: u128 = fixed.iter().map(|row| row[k]).sum();
+        if sum % group as u128 != 0 { return None; }
+        orbits.push(sum / group as u128);
+    }
+    Some(CluePatternOrbitCounts {
+        effective_group_order: group, fixed_by_clues: fixed, orbits_by_clues: orbits,
+    })
+}
+
+#[cfg(test)]
+mod geometric_clue_pattern_tests {
+    use super::*;
+    use std::collections::BTreeSet;
+
+    #[test]
+    fn inventory_counts_match_direct_square_mask_canonicalization() {
+        for n in 1..=3 {
+            let cells = n*n;
+            let mut classes = vec![BTreeSet::new(); cells+1];
+            for mask in 0_u64..(1_u64 << cells) {
+                let transformed = |turns: usize, reflect: bool| {
+                    let mut out = 0_u64;
+                    for i in 0..cells {
+                        if mask & (1 << i) == 0 { continue; }
+                        let (mut r, mut c) = (i/n, i%n);
+                        if reflect { c = n-1-c; }
+                        for _ in 0..turns { (r,c) = (c,n-1-r); }
+                        out |= 1 << (r*n+c);
+                    }
+                    out
+                };
+                let canonical = (0..4).flat_map(|t| [transformed(t,false), transformed(t,true)]).min().unwrap();
+                classes[mask.count_ones() as usize].insert(canonical);
+            }
+            let actual = count_geometric_clue_patterns(n).unwrap();
+            assert_eq!(actual.effective_group_order, if n == 1 { 1 } else { 8 });
+            assert_eq!(actual.orbits_by_clues, classes.iter().map(|s| s.len() as u128).collect::<Vec<_>>());
+        }
+        let full = count_geometric_clue_patterns(9).unwrap();
+        assert_eq!(full.orbits_by_clues[0], 1);
+        assert_eq!(full.orbits_by_clues[81], 1);
+        assert!(full.orbits_by_clues.iter().eq(full.orbits_by_clues.iter().rev()));
+        assert!(count_geometric_clue_patterns(0).is_none());
+        assert!(count_geometric_clue_patterns(10).is_none());
+    }
+}
