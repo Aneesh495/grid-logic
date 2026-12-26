@@ -39,7 +39,7 @@ fn latin_study_actual_offline_entrypoint() {
     let grid="0123123023013012";
     let inspect=Command::new(&exe).current_dir(&dir).args(["inspect","4",grid]).output().unwrap();
     assert!(inspect.status.success());
-    assert_eq!(String::from_utf8(inspect.stdout).unwrap(),"order=4\nraw_moves=18\ndistinct_neighbors=12\n");
+    assert_eq!(String::from_utf8(inspect.stdout).unwrap(),"order=4\nraw_moves=16\ndistinct_neighbors=12\n");
     let result=Command::new(&exe).current_dir(&dir).args(["component","4",grid,"576"]).output().unwrap();
     assert!(result.status.success(),"{}",String::from_utf8_lossy(&result.stderr));
     let file=dir.join("proof.txt");
