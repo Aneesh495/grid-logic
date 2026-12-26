@@ -84,7 +84,10 @@ impl CellCoord {
         let r = self.row as usize;
         let c = self.col as usize;
         if r < size && c < size {
-            Some(r * size + c)
+            match r.checked_mul(size) {
+                Some(base) => base.checked_add(c),
+                None => None,
+            }
         } else {
             None
         }
@@ -93,19 +96,21 @@ impl CellCoord {
     /// Converts a flat row-major index into `(row, col)`.
     #[inline]
     pub const fn from_index(index: usize, size: usize) -> Option<Self> {
-        if size == 0 || index >= size * size {
+        if size == 0 {
+            return None;
+        }
+        let row = index / size;
+        let col = index % size;
+        if row >= size || row > u16::MAX as usize || col > u16::MAX as usize {
             None
         } else {
-            Some(Self {
-                row: (index / size) as u16,
-                col: (index % size) as u16,
-            })
+            Some(Self { row: row as u16, col: col as u16 })
         }
     }
 
     /// Formats the coordinate in human-readable 1-based notation `R{r}C{c}`.
     pub fn label_1based(self) -> String {
-        format!("R{}C{}", self.row + 1, self.col + 1)
+        format!("R{}C{}", u32::from(self.row) + 1, u32::from(self.col) + 1)
     }
 }
 
