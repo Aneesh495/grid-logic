@@ -273,17 +273,19 @@ impl GridDims {
 
 /// Checks whether a list of cell indices forms a single connected component under `policy`.
 pub fn is_region_connected(dims: &GridDims, cells: &[usize], policy: ConnectivityPolicy) -> bool {
-    if policy == ConnectivityPolicy::Unconstrained || cells.len() <= 1 {
-        return true;
-    }
     let diagonal = policy == ConnectivityPolicy::Diagonal8;
     let total = dims.cell_count();
     let mut membership = vec![false; total];
     for &c in cells {
-        if c >= total {
+        if c >= total || membership[c] {
             return false;
         }
         membership[c] = true;
+    }
+    // Even unconstrained regions must contain distinct, in-bounds cells.
+    // Preserve the existing vacuous connectivity of an empty region.
+    if policy == ConnectivityPolicy::Unconstrained || cells.len() <= 1 {
+        return true;
     }
     let mut visited = vec![false; total];
     let mut queue = VecDeque::new();
@@ -389,5 +391,30 @@ impl D4Transform {
     pub const fn map_index(self, idx: usize, size: usize) -> usize {
         let (r, c) = self.map_coord(idx / size, idx % size, size);
         r * size + c
+    }
+}
+
+
+#[cfg(test)]
+mod region_membership_tests {
+    use super::*;
+
+    #[test]
+    fn all_connectivity_policies_validate_region_membership() {
+        let dims = GridDims::rectangular(1, 3);
+        for policy in [
+            ConnectivityPolicy::Orthogonal4,
+            ConnectivityPolicy::Diagonal8,
+            ConnectivityPolicy::Unconstrained,
+        ] {
+            assert!(is_region_connected(&dims, &[], policy));
+            assert!(is_region_connected(&dims, &[8], policy));
+            assert!(!is_region_connected(&dims, &[9], policy));
+            assert!(!is_region_connected(&dims, &[0, 0], policy));
+            assert!(!is_region_connected(&dims, &[0, 9], policy));
+        }
+        assert!(is_region_connected(&dims, &[0, 8], ConnectivityPolicy::Unconstrained));
+        assert!(is_region_connected(&dims, &[0, 4, 8], ConnectivityPolicy::Diagonal8));
+        assert!(!is_region_connected(&dims, &[0, 4, 8], ConnectivityPolicy::Orthogonal4));
     }
 }
