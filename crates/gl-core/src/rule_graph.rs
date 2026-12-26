@@ -310,3 +310,61 @@ impl RuleGraph {
         self.houses.iter().filter(|h| h.is_full_alphabet)
     }
 }
+
+
+/// Exact color demand of at most eight selected all-inequality peer cells.
+/// This is a lower bound on the full puzzle's symbol demand; arithmetic,
+/// ordering, givens and other cells are deliberately not included.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct PeerColorDemand {
+    pub minimum_symbols: usize,
+    pub clique_lower_bound: usize,
+    pub groups: Vec<Vec<usize>>,
+}
+
+impl RuleGraph {
+    pub fn selected_peer_color_demand(&self, selected: &[usize]) -> Option<PeerColorDemand> {
+        if selected.len() > 8 || selected.iter().any(|&u| u >= self.cell_count ||
+            u >= self.cell_membership.len()) { return None; }
+        let mut cells = selected.to_vec();
+        cells.sort_unstable();
+        if cells.windows(2).any(|w| w[0] == w[1]) { return None; }
+        let n = cells.len();
+        let mut adjacent = vec![0usize; n];
+        for (i, &u) in cells.iter().enumerate() {
+            for (j, &v) in cells.iter().enumerate() {
+                if i != j && (self.cell_membership[u].all_inequality_peers.contains(&v) ||
+                              self.cell_membership[v].all_inequality_peers.contains(&u)) {
+                    adjacent[i] |= 1 << j;
+                }
+            }
+        }
+        let mut clique = 0;
+        for mask in 0usize..(1usize << n) {
+            if (0..n).filter(|&i| mask & (1 << i) != 0)
+                .all(|i| (adjacent[i] & mask) == (mask ^ (1 << i))) {
+                clique = clique.max(mask.count_ones() as usize);
+            }
+        }
+        fn visit(i: usize, adjacency: &[usize], groups: &mut Vec<usize>, best: &mut Vec<usize>) {
+            if groups.len() >= best.len() { return; }
+            if i == adjacency.len() { *best = groups.clone(); return; }
+            for g in 0..groups.len() {
+                if groups[g] & adjacency[i] == 0 {
+                    groups[g] |= 1 << i;
+                    visit(i+1, adjacency, groups, best);
+                    groups[g] ^= 1 << i;
+                }
+            }
+            groups.push(1 << i);
+            visit(i+1, adjacency, groups, best);
+            groups.pop();
+        }
+        let mut best: Vec<usize> = (0..n).map(|i| 1 << i).collect();
+        visit(0, &adjacent, &mut Vec::new(), &mut best);
+        let groups = best.iter().map(|mask| cells.iter().enumerate()
+            .filter_map(|(i, &cell)| if *mask & (1 << i) != 0 { Some(cell) } else { None })
+            .collect()).collect();
+        Some(PeerColorDemand { minimum_symbols: best.len(), clique_lower_bound: clique, groups })
+    }
+}
