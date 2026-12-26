@@ -368,3 +368,72 @@ impl RuleGraph {
         Some(PeerColorDemand { minimum_symbols: best.len(), clique_lower_bound: clique, groups })
     }
 }
+
+/// Connected-component spanning-tree counts of a small induced fictional
+/// puzzle peer graph. A forest count is the product across components,
+/// not a count of puzzle solutions or a solvability guarantee.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct PeerTreeProfile {
+    pub components: Vec<Vec<usize>>,
+    pub component_tree_counts: Vec<u64>,
+    pub spanning_forest_count: u64,
+}
+
+impl RuleGraph {
+    pub fn selected_peer_tree_profile(&self, selected: &[usize]) -> Option<PeerTreeProfile> {
+        if selected.len() > 8 || selected.iter().any(|&u| u >= self.cell_count ||
+            u >= self.cell_membership.len()) { return None; }
+        let mut cells = selected.to_vec();
+        cells.sort_unstable();
+        if cells.windows(2).any(|w| w[0] == w[1]) { return None; }
+        let adjacent = |u: usize, v: usize| u != v &&
+            (self.cell_membership[u].all_inequality_peers.contains(&v) ||
+             self.cell_membership[v].all_inequality_peers.contains(&u));
+        let mut unseen: BTreeSet<usize> = cells.iter().copied().collect();
+        let mut components = Vec::new();
+        let mut counts = Vec::new();
+        // Exact Bareiss elimination on <=7 square cofactors. The bound
+        // keeps integer intermediate minors comfortably in i128.
+        fn det(mut a: Vec<Vec<i128>>) -> i128 {
+            let n = a.len();
+            if n == 0 { return 1; }
+            let mut prev = 1;
+            let mut sign = 1;
+            for k in 0..n-1 {
+                let Some(pivot) = (k..n).find(|&i| a[i][k] != 0) else { return 0; };
+                if pivot != k { a.swap(k,pivot); sign = -sign; }
+                let p = a[k][k];
+                for i in k+1..n {
+                    for j in k+1..n {
+                        a[i][j] = (p*a[i][j]-a[i][k]*a[k][j])/prev;
+                    }
+                    a[i][k] = 0;
+                }
+                prev = p;
+            }
+            sign*a[n-1][n-1]
+        }
+        while let Some(&root) = unseen.iter().next() {
+            unseen.remove(&root);
+            let mut component = vec![root];
+            let mut i = 0;
+            while i < component.len() {
+                let u = component[i];
+                let next: Vec<_> = unseen.iter().copied().filter(|&v| adjacent(u,v)).collect();
+                for v in next { unseen.remove(&v); component.push(v); }
+                i += 1;
+            }
+            component.sort_unstable();
+            let cofactor: Vec<Vec<i128>> = component.iter().skip(1).map(|&u|
+                component.iter().skip(1).map(|&v|
+                    if u == v { component.iter().filter(|&&w| adjacent(u,w)).count() as i128 }
+                    else if adjacent(u,v) { -1 } else { 0 }).collect()).collect();
+            let count = u64::try_from(det(cofactor)).ok()?;
+            if count == 0 { return None; }
+            components.push(component);
+            counts.push(count);
+        }
+        Some(PeerTreeProfile { components, spanning_forest_count: counts.iter().product(),
+                              component_tree_counts: counts })
+    }
+}
