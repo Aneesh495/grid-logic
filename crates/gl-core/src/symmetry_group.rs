@@ -76,16 +76,20 @@ pub fn permute_band_rows(spec: &PuzzleSpec, row_perm: &[usize], col_perm: &[usiz
         _ => return None,
     };
 
-    // Ensure row_perm maps each band to a single band and col_perm maps each stack to a stack
+    // Each within-band/stack mapping must be a bijection, not just in range.
+    let mut seen_rows = vec![false; size];
+    let mut seen_cols = vec![false; size];
     for (new_r, &old_r) in row_perm.iter().enumerate() {
-        if old_r >= size || (new_r / br) != (old_r / br) {
+        if old_r >= size || (new_r / br) != (old_r / br) || seen_rows[old_r] {
             return None;
         }
+        seen_rows[old_r] = true;
     }
     for (new_c, &old_c) in col_perm.iter().enumerate() {
-        if old_c >= size || (new_c / bc) != (old_c / bc) {
+        if old_c >= size || (new_c / bc) != (old_c / bc) || seen_cols[old_c] {
             return None;
         }
+        seen_cols[old_c] = true;
     }
 
     let mut inv_cell = vec![0usize; size * size];
