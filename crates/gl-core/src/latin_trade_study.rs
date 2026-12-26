@@ -431,3 +431,93 @@ mod component_tests {
         assert_eq!(trade_component(&root,576),ComponentOutcome::Invalid);
     }
 }
+
+const COMPONENT_HEADER:&str="LATIN-TRADE-COMPONENT-1";
+
+/// Canonical detached finite mathematical component certificate. The root
+/// is always the first record; consumers must supply their expected root.
+pub fn encode_trade_component(proof:&TradeComponent) -> Option<String> {
+    use std::fmt::Write;
+    let root=proof.members.first()?;
+    if !verify_trade_component(root,proof) {return None;}
+    let mut out=String::new();
+    writeln!(out,"{}",COMPONENT_HEADER).ok()?;
+    writeln!(out,"{}, {}, {}",root.n,proof.members.len(),proof.undirected_edges).ok()?;
+    for (square,parent) in proof.members.iter().zip(&proof.parents) {
+        let symbols:String=square.cells.iter().map(|&c|char::from(b'0'+c)).collect();
+        match parent {
+            None => writeln!(out,"{}|-",symbols).ok()?,
+            Some(p)=>{
+                let axis=if p.movement.axis==TradeAxis::Row {"R"}else{"C"};
+                let cols=p.movement.trade.columns.iter().map(usize::to_string).collect::<Vec<_>>().join(",");
+                writeln!(out,"{}|{},{},{},{},{}",symbols,p.prior,axis,
+                    p.movement.trade.first,p.movement.trade.second,cols).ok()?;
+            }
+        }
+    }
+    Some(out)
+}
+
+fn canonical_natural(s:&str) -> Option<usize> {
+    if s.is_empty() || (s.len()>1&&s.starts_with('0')) || !s.bytes().all(|b|b.is_ascii_digit()) {return None;}
+    s.parse().ok()
+}
+
+/// Reject malformed, noncanonical, incomplete and false detached records.
+/// No result is accepted on the strength of a producer-generated tree alone.
+pub fn decode_trade_component(root:&LatinSquare,text:&str) -> Option<TradeComponent> {
+    if text.len()>100_000||!text.ends_with('\n')||root.n>4{return None;}
+    let mut lines=text.lines();
+    if lines.next()?!=COMPONENT_HEADER{return None;}
+    let header:Vec<_>=lines.next()?.split(", ").collect();
+    if header.len()!=3{return None;}
+    let n=canonical_natural(header[0])?;
+    let count=canonical_natural(header[1])?;
+    let edges=canonical_natural(header[2])?;
+    if n!=root.n||!(1..=576).contains(&count){return None;}
+    let mut members=Vec::with_capacity(count);
+    let mut parents=Vec::with_capacity(count);
+    for i in 0..count {
+        let (grid,encoded)=lines.next()?.split_once('|')?;
+        if grid.len()!=n*n||!grid.bytes().all(|b|b.is_ascii_digit()){return None;}
+        members.push(LatinSquare::new(n,grid.bytes().map(|b|b-b'0').collect())?);
+        if i==0 {
+            if encoded!="-"{return None;}
+            parents.push(None);
+        }else{
+            let fields:Vec<_>=encoded.split(',').collect();
+            if fields.len()<5{return None;}
+            let prior=canonical_natural(fields[0])?;
+            let axis=match fields[1] {"R"=>TradeAxis::Row,"C"=>TradeAxis::Column,_=>return None};
+            let first=canonical_natural(fields[2])?;
+            let second=canonical_natural(fields[3])?;
+            let columns=fields[4..].iter().map(|s|canonical_natural(s)).collect::<Option<Vec<_>>>()?;
+            parents.push(Some(TradeParent{prior,movement:AxisTrade{axis,trade:RowTrade{first,second,columns}}}));
+        }
+    }
+    if lines.next().is_some(){return None;}
+    let p=TradeComponent{members,parents,undirected_edges:edges};
+    if p.members.first()!=Some(root)||encode_trade_component(&p).as_deref()!=Some(text){return None;}
+    Some(p)
+}
+
+#[cfg(test)]
+mod component_codec_tests {
+    use super::*;
+    #[test]
+    fn latin_component_canonical_detached_replay_rejects_modified_records() {
+        let root=LatinSquare::new(3,(0..9).map(|i|((i/3+i%3)%3)as u8).collect()).unwrap();
+        let ComponentOutcome::Complete(proof)=trade_component(&root,12) else {panic!()};
+        let text=encode_trade_component(&proof).unwrap();
+        assert_eq!(decode_trade_component(&root,&text),Some(proof.clone()));
+        assert!(decode_trade_component(&root,&text.replace("3, 12,","03, 12,")).is_none());
+        assert!(decode_trade_component(&root,&text.replace("012120201|-","012201120|-")).is_none());
+        assert!(decode_trade_component(&root,&text.replace(",R,",",X,")).is_none());
+        assert!(decode_trade_component(&root,&text.trim_end()).is_none());
+        let bad=format!("{}\n",text);
+        assert!(decode_trade_component(&root,&bad).is_none());
+        let mut forged=proof;
+        forged.undirected_edges+=1;
+        assert!(encode_trade_component(&forged).is_none());
+    }
+}
