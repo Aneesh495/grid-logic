@@ -281,3 +281,153 @@ mod axis_tests {
                    direct_neighbors(&s));
     }
 }
+
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct TradeParent {
+    pub prior: usize,
+    pub movement: AxisTrade,
+}
+
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct TradeComponent {
+    /// Discovery order, root first. Each later vertex has an earlier parent.
+    pub members: Vec<LatinSquare>,
+    pub parents: Vec<Option<TradeParent>>,
+    pub undirected_edges: usize,
+}
+
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub enum ComponentOutcome {
+    Complete(TradeComponent),
+    Unknown { discovered: usize },
+    Invalid,
+}
+
+/// Bounded exact breadth-first traversal of the abstract trade graph.
+/// Only orders 1..4 are supported. Budget exhaustion never returns a
+/// partial component as though it were closed.
+pub fn trade_component(root:&LatinSquare, vertex_budget:usize) -> ComponentOutcome {
+    use std::collections::BTreeMap;
+    if root.n>4 || vertex_budget>576 {return ComponentOutcome::Invalid;}
+    if vertex_budget==0 {return ComponentOutcome::Unknown{discovered:0};}
+    let mut members=vec![root.clone()];
+    let mut parents=vec![None];
+    let mut index=BTreeMap::from([(root.clone(),0)]);
+    let mut cursor=0;
+    let mut directed_edges=0;
+    while cursor<members.len() {
+        let neighbors=members[cursor].distinct_neighbors();
+        directed_edges+=neighbors.len();
+        for (next,witnesses) in neighbors {
+            if index.contains_key(&next) { continue; }
+            if members.len()==vertex_budget {
+                return ComponentOutcome::Unknown{discovered:members.len()};
+            }
+            index.insert(next.clone(),members.len());
+            members.push(next);
+            parents.push(Some(TradeParent{prior:cursor,movement:witnesses[0].clone()}));
+        }
+        cursor+=1;
+    }
+    ComponentOutcome::Complete(TradeComponent{members,parents,undirected_edges:directed_edges/2})
+}
+
+/// Independent subset checker: verifies the actual swapped rows or columns
+/// and tests every proper nonempty subset for minimality. No cycle discovery.
+pub fn replay_axis_trade(s:&LatinSquare,t:&AxisTrade) -> Option<LatinSquare> {
+    if s.n>8 || t.trade.first>=t.trade.second || t.trade.second>=s.n ||
+        t.trade.columns.is_empty() ||
+        t.trade.columns.iter().any(|&c|c>=s.n) ||
+        t.trade.columns.windows(2).any(|w|w[0]>=w[1]) { return None; }
+    let a=t.trade.first;
+    let b=t.trade.second;
+    let idx=|r:usize,c:usize| if t.axis==TradeAxis::Row {r*s.n+c} else {c*s.n+r};
+    let good=|mask:usize| {
+        let mut first=0u16;
+        let mut second=0u16;
+        for (j,&c) in t.trade.columns.iter().enumerate() {
+            if mask&(1<<j)!=0 {
+                first|=1<<s.cells[idx(a,c)];
+                second|=1<<s.cells[idx(b,c)];
+            }
+        }
+        first==second
+    };
+    let full=(1usize<<t.trade.columns.len())-1;
+    if !good(full) || (1..full).any(good) {return None;}
+    let mut cells=s.cells.clone();
+    for &c in &t.trade.columns {cells.swap(idx(a,c),idx(b,c));}
+    LatinSquare::new(s.n,cells)
+}
+
+/// Verify membership by a spanning witness tree and closure by independent
+/// enumeration of every possible balanced subset. This establishes the
+/// exact connected component for the supplied finite root and move rules.
+pub fn verify_trade_component(root:&LatinSquare,proof:&TradeComponent) -> bool {
+    use std::collections::BTreeSet;
+    let n=root.n;
+    if n>4 || proof.members.is_empty() || proof.members.len()>576 ||
+        proof.members.len()!=proof.parents.len() || &proof.members[0]!=root ||
+        proof.parents[0].is_some() ||
+        proof.members.iter().any(|s|s.n!=n) {return false;}
+    let known:BTreeSet<_>=proof.members.iter().cloned().collect();
+    if known.len()!=proof.members.len() {return false;}
+    for i in 1..proof.members.len() {
+        let Some(parent)=&proof.parents[i] else {return false;};
+        if parent.prior>=i ||
+            replay_axis_trade(&proof.members[parent.prior],&parent.movement).as_ref()!=Some(&proof.members[i]) {
+            return false;
+        }
+    }
+    let mut directed_edges=0;
+    for square in &proof.members {
+        let mut neighbors=BTreeSet::new();
+        for axis in [TradeAxis::Row,TradeAxis::Column] {
+            for a in 0..n { for b in a+1..n {
+                for mask in 1..(1usize<<n) {
+                    let columns=(0..n).filter(|c|mask&(1<<c)!=0).collect();
+                    let t=AxisTrade{axis,trade:RowTrade{first:a,second:b,columns}};
+                    if let Some(next)=replay_axis_trade(square,&t) {neighbors.insert(next);}
+                }
+            }}
+        }
+        if !neighbors.is_subset(&known) {return false;}
+        directed_edges+=neighbors.len();
+    }
+    directed_edges%2==0 && directed_edges/2==proof.undirected_edges
+}
+
+#[cfg(test)]
+mod component_tests {
+    use super::*;
+    #[test]
+    fn latin_component_is_closed_and_connected_in_all_order_four_squares() {
+        let root=LatinSquare::new(4,(0..16).map(|i|((i/4+i%4)%4)as u8).collect()).unwrap();
+        let ComponentOutcome::Complete(proof)=trade_component(&root,576) else{panic!("complete graph");};
+        assert_eq!((proof.members.len(),proof.undirected_edges),(576,3456));
+        assert!(verify_trade_component(&root,&proof));
+        assert_eq!(trade_component(&root,575),ComponentOutcome::Unknown{discovered:575});
+        assert_eq!(trade_component(&root,0),ComponentOutcome::Unknown{discovered:0});
+        let mut altered=proof.clone();
+        altered.undirected_edges+=1;
+        assert!(!verify_trade_component(&root,&altered));
+        let mut altered=proof.clone();
+        altered.members.pop();
+        altered.parents.pop();
+        assert!(!verify_trade_component(&root,&altered));
+        let mut altered=proof.clone();
+        altered.parents[1].as_mut().unwrap().prior=1;
+        assert!(!verify_trade_component(&root,&altered));
+    }
+    #[test]
+    fn latin_component_order_one_and_three_are_exact() {
+        for (n,count) in [(1,1),(2,2),(3,12)] {
+            let root=LatinSquare::new(n,(0..n*n).map(|i|((i/n+i%n)%n)as u8).collect()).unwrap();
+            let ComponentOutcome::Complete(proof)=trade_component(&root,count) else {panic!();};
+            assert_eq!(proof.members.len(),count);
+            assert!(verify_trade_component(&root,&proof));
+        }
+        let root=LatinSquare::new(5,(0..25).map(|i|((i/5+i%5)%5)as u8).collect()).unwrap();
+        assert_eq!(trade_component(&root,576),ComponentOutcome::Invalid);
+    }
+}
