@@ -206,7 +206,8 @@ impl CandidateSet {
         }
     }
 
-    /// In-place intersection (`self &= other`). Returns `true` if `self` changed.
+    /// In-place intersection (`self &= other`). Missing words are empty.
+    /// Returns `true` if `self` changed.
     pub fn intersect_with(&mut self, other: &Self) -> bool {
         let mut changed = false;
         let next = self.inline & other.inline;
@@ -214,8 +215,8 @@ impl CandidateSet {
             self.inline = next;
             changed = true;
         }
-        for (a, b) in self.extra.iter_mut().zip(other.extra.iter()) {
-            let nw = *a & *b;
+        for (index, a) in self.extra.iter_mut().enumerate() {
+            let nw = *a & other.extra.get(index).copied().unwrap_or(0);
             if nw != *a {
                 *a = nw;
                 changed = true;
@@ -224,16 +225,20 @@ impl CandidateSet {
         changed
     }
 
-    /// In-place union (`self |= other`). Returns `true` if `self` changed.
+    /// In-place union (`self |= other`), clipped to the receiving alphabet.
+    /// Returns `true` if `self` changed.
     pub fn union_with(&mut self, other: &Self) -> bool {
         let mut changed = false;
-        let next = self.inline | other.inline;
+        let inline_cap = if self.max_symbol >= 64 { u64::MAX } else { (1u64 << self.max_symbol) - 1 };
+        let next = self.inline | (other.inline & inline_cap);
         if next != self.inline {
             self.inline = next;
             changed = true;
         }
-        for (a, b) in self.extra.iter_mut().zip(other.extra.iter()) {
-            let nw = *a | *b;
+        for (index, (a, b)) in self.extra.iter_mut().zip(other.extra.iter()).enumerate() {
+            let remaining = self.max_symbol as usize - 64 * (index + 1);
+            let cap = if remaining >= 64 { u64::MAX } else { (1u64 << remaining) - 1 };
+            let nw = *a | (*b & cap);
             if nw != *a {
                 *a = nw;
                 changed = true;
@@ -267,8 +272,8 @@ impl CandidateSet {
         }
         self.extra
             .iter()
-            .zip(other.extra.iter())
-            .all(|(a, b)| (*a & !*b) == 0)
+            .enumerate()
+            .all(|(index, a)| (*a & !other.extra.get(index).copied().unwrap_or(0)) == 0)
     }
 
     /// Returns `true` if `self` and `other` share at least one symbol.
