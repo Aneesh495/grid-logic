@@ -122,3 +122,28 @@ pub fn permute_band_rows(spec: &PuzzleSpec, row_perm: &[usize], col_perm: &[usiz
     }
     Some(out)
 }
+
+#[cfg(test)]
+mod permutation_tests {
+    use super::*;
+    use crate::coords::GridDims;
+
+    #[test]
+    fn duplicate_band_and_stack_indices_are_rejected() {
+        let spec = PuzzleSpec::new_classic(GridDims::rectangular(2, 2));
+        let identity = [0, 1, 2, 3];
+        assert!(permute_band_rows(&spec, &[0, 0, 2, 3], &identity).is_none());
+        assert!(permute_band_rows(&spec, &identity, &[0, 1, 3, 3]).is_none());
+    }
+
+    #[test]
+    fn valid_band_and_stack_permutations_round_trip() {
+        let mut spec = PuzzleSpec::new_classic(GridDims::rectangular(2, 2));
+        spec.givens = vec![1, 2, 3, 4, 3, 4, 1, 2, 2, 1, 4, 3, 4, 3, 2, 1];
+        let rows = [1, 0, 3, 2];
+        let cols = [0, 1, 3, 2];
+        let moved = permute_band_rows(&spec, &rows, &cols).unwrap();
+        assert_eq!(moved.givens[0], 3);
+        assert_eq!(permute_band_rows(&moved, &rows, &cols).unwrap(), spec);
+    }
+}
