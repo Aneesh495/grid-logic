@@ -268,3 +268,42 @@ fn selected_peer_color_demand_matches_direct_small_assignment_oracle() {
     assert!(graph.selected_peer_color_demand(&[0,0]).is_none());
     assert!(graph.selected_peer_color_demand(&[16]).is_none());
 }
+
+#[test]
+fn selected_peer_forests_match_direct_fictional_puzzle_edge_enumerator() {
+    let graph = RuleGraph::from_spec(&PuzzleSpec::new_classic(GridDims::rectangular(2, 2)));
+    for mask in 0usize..32 {
+        let selected: Vec<_> = [0,1,2,5,10].into_iter().enumerate()
+            .filter_map(|(i,u)| if mask & (1<<i) != 0 {Some(u)} else {None}).collect();
+        let profile = graph.selected_peer_tree_profile(&selected).unwrap();
+        let mut observed: Vec<_> = profile.components.iter().flatten().copied().collect();
+        observed.sort_unstable();
+        assert_eq!(observed, selected);
+        for (component, &count) in profile.components.iter().zip(&profile.component_tree_counts) {
+            let mut edges = Vec::new();
+            for (i,&u) in component.iter().enumerate() {
+                for &v in component.iter().skip(i+1) {
+                    if graph.cell_membership[u].all_inequality_peers.contains(&v) { edges.push((u,v)); }
+                }
+            }
+            let mut oracle=0;
+            for e in 0usize..(1usize<<edges.len()) {
+                if e.count_ones() as usize != component.len()-1 {continue}
+                let mut reached = std::collections::BTreeSet::from([component[0]]);
+                for _ in component {
+                    for (i,&(u,v)) in edges.iter().enumerate() {
+                        if e & (1<<i) != 0 && (reached.contains(&u)||reached.contains(&v)) {
+                            reached.insert(u); reached.insert(v);
+                        }
+                    }
+                }
+                if reached.len()==component.len() {oracle+=1;}
+            }
+            assert_eq!(count,oracle);
+        }
+        assert_eq!(profile.spanning_forest_count,profile.component_tree_counts.iter().product::<u64>());
+    }
+    assert_eq!(graph.selected_peer_tree_profile(&[0,1,2,3]).unwrap().spanning_forest_count,16);
+    assert!(graph.selected_peer_tree_profile(&[0,0]).is_none());
+    assert!(graph.selected_peer_tree_profile(&[16]).is_none());
+}
