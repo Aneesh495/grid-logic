@@ -162,3 +162,122 @@ mod tests {
         assert!(one.all_row_trades().is_empty());
     }
 }
+
+#[derive(Clone, Copy, Debug, PartialEq, Eq, PartialOrd, Ord)]
+pub enum TradeAxis { Row, Column }
+
+#[derive(Clone, Debug, PartialEq, Eq, PartialOrd, Ord)]
+pub struct AxisTrade {
+    pub axis: TradeAxis,
+    pub trade: RowTrade,
+}
+
+impl LatinSquare {
+    pub fn transpose(&self) -> Self {
+        let n=self.n;
+        Self { n, cells:(0..n*n).map(|i|self.cells[(i%n)*n+i/n]).collect() }
+    }
+
+    pub fn all_axis_trades(&self) -> Vec<AxisTrade> {
+        let row=self.all_row_trades().into_iter().map(|trade|AxisTrade{axis:TradeAxis::Row,trade});
+        let column=self.transpose().all_row_trades().into_iter()
+            .map(|trade|AxisTrade{axis:TradeAxis::Column,trade});
+        row.chain(column).collect()
+    }
+
+    pub fn apply_axis_trade(&self, trade:&AxisTrade) -> Option<Self> {
+        match trade.axis {
+            TradeAxis::Row => self.apply_row_trade(&trade.trade),
+            TradeAxis::Column => self.transpose().apply_row_trade(&trade.trade).map(|s|s.transpose())
+        }
+    }
+
+    /// Distinct neighboring squares, retaining all canonical move witnesses.
+    /// A two-by-two intercalate is represented along both axes but is one
+    /// undirected mathematical edge, not two independent neighbors.
+    pub fn distinct_neighbors(&self) -> std::collections::BTreeMap<LatinSquare,Vec<AxisTrade>> {
+        let mut out=std::collections::BTreeMap::new();
+        for trade in self.all_axis_trades() {
+            let next=self.apply_axis_trade(&trade).expect("enumerated trade is valid");
+            out.entry(next).or_insert_with(Vec::new).push(trade);
+        }
+        out
+    }
+}
+
+#[cfg(test)]
+mod axis_tests {
+    use super::*;
+
+    // Direct independent subset enumeration on either axis, without transpose
+    // or the producer's permutation-cycle construction.
+    fn direct_neighbors(s:&LatinSquare) -> std::collections::BTreeSet<LatinSquare> {
+        let n=s.n;
+        let mut out=std::collections::BTreeSet::new();
+        for axis in 0..2 {
+            let idx=|r:usize,c:usize| if axis==0 {r*n+c} else {c*n+r};
+            for a in 0..n {
+                for b in a+1..n {
+                    let is_balanced=|mask:usize| {
+                        let mut x=0u16;
+                        let mut y=0u16;
+                        for i in 0..n {
+                            if mask&(1<<i)!=0 {
+                                x|=1<<s.cells[idx(a,i)];
+                                y|=1<<s.cells[idx(b,i)];
+                            }
+                        }
+                        x==y
+                    };
+                    for mask in 1..(1usize<<n) {
+                        if !is_balanced(mask) ||
+                            (1..mask).any(|sub|sub&mask==sub&&is_balanced(sub)) {continue;}
+                        let mut cells=s.cells.clone();
+                        for i in 0..n {
+                            if mask&(1<<i)!=0 { cells.swap(idx(a,i),idx(b,i)); }
+                        }
+                        out.insert(LatinSquare::new(n,cells).unwrap());
+                    }
+                }
+            }
+        }
+        out
+    }
+
+    #[test]
+    fn latin_axis_trade_neighborhood_matches_all_order_four_direct_oracles() {
+        let mut raw=0;
+        let mut unique=0;
+        for square in super::tests::enumerate(4) {
+            let neighbors=square.distinct_neighbors();
+            assert_eq!(neighbors.keys().cloned().collect::<std::collections::BTreeSet<_>>(),
+                       direct_neighbors(&square));
+            assert_eq!(neighbors.len(),12);
+            for (next,witnesses) in &neighbors {
+                assert!(!witnesses.is_empty());
+                for w in witnesses {
+                    assert_eq!(next.apply_axis_trade(w),Some(square.clone()));
+                }
+                if witnesses.len()==2 {
+                    assert!(witnesses.iter().all(|w|w.trade.columns.len()==2));
+                    assert_ne!(witnesses[0].axis,witnesses[1].axis);
+                } else { assert_eq!(witnesses.len(),1); }
+            }
+            raw+=neighbors.values().map(Vec::len).sum::<usize>();
+            unique+=neighbors.len();
+        }
+        assert_eq!((raw,unique),(10368,6912));
+    }
+
+    #[test]
+    fn latin_column_trade_and_order_eight_replay() {
+        let s=LatinSquare::new(8,(0..64).map(|i| ((i/8+i%8)%8)as u8).collect()).unwrap();
+        assert_eq!(s.transpose().transpose(),s);
+        let column=AxisTrade{axis:TradeAxis::Column,
+            trade:RowTrade{first:0,second:4,columns:vec![0,4]}};
+        let next=s.apply_axis_trade(&column).unwrap();
+        assert_eq!(next.apply_axis_trade(&column),Some(s.clone()));
+        assert_eq!(s.distinct_neighbors().keys().cloned().collect::<std::collections::BTreeSet<_>>(),
+                   direct_neighbors(&s));
+    }
+}
