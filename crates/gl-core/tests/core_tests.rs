@@ -218,3 +218,24 @@ fn candidate_set_algebra_across_alphabet_boundaries() {
     }
     assert!(!CandidateSet::singleton(129, 129).is_subset_of(&CandidateSet::full(64)));
 }
+
+#[test]
+fn coordinate_labels_and_index_roundtrips_preserve_mathematical_values() {
+    for n in 1..=32 {
+        for i in 0..n*n {
+            let coord = CellCoord::from_index(i, n).unwrap();
+            assert_eq!(coord.to_index(n), Some(i));
+        }
+        assert_eq!(CellCoord::from_index(n*n, n), None);
+    }
+    assert_eq!(CellCoord::from_index(0, 0), None);
+    let coord = CellCoord::new(u16::MAX, u16::MAX);
+    assert_eq!(coord.label_1based(), "R65536C65536");
+    if usize::BITS >= 64 {
+        let width = usize::from(u16::MAX) + 2;
+        let valid = coord.to_index(width).unwrap();
+        assert_eq!(CellCoord::from_index(valid, width), Some(coord));
+        assert_eq!(CellCoord::from_index(width - 1, width), None);
+        assert_eq!(CellCoord::from_index((width - 1)*width, width), None);
+    }
+}
