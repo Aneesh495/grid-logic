@@ -239,3 +239,32 @@ fn coordinate_labels_and_index_roundtrips_preserve_mathematical_values() {
         assert_eq!(CellCoord::from_index((width - 1)*width, width), None);
     }
 }
+
+
+#[test]
+fn selected_peer_color_demand_matches_direct_small_assignment_oracle() {
+    let spec = PuzzleSpec::new_classic(GridDims::rectangular(2, 2));
+    let graph = RuleGraph::from_spec(&spec);
+    for mask in 0usize..32 {
+        let selected: Vec<usize> = [0, 1, 2, 5, 10].into_iter().enumerate()
+            .filter_map(|(i, cell)| if mask & (1 << i) != 0 { Some(cell) } else { None }).collect();
+        let r = graph.selected_peer_color_demand(&selected).unwrap();
+        let mut optimum = selected.len();
+        for word in 0usize..5usize.pow(selected.len() as u32) {
+            let colors: Vec<usize> = (0..selected.len()).map(|i| word / 5usize.pow(i as u32) % 5).collect();
+            let valid = selected.iter().enumerate().all(|(i, &u)| selected.iter().enumerate().all(|(j, &v)|
+                !graph.cell_membership[u].all_inequality_peers.contains(&v) || colors[i] != colors[j]));
+            if valid { optimum = optimum.min(colors.iter().collect::<std::collections::BTreeSet<_>>().len()); }
+        }
+        assert_eq!(r.minimum_symbols, optimum);
+        assert!(r.clique_lower_bound <= r.minimum_symbols);
+        let mut flattened: Vec<usize> = r.groups.iter().flatten().copied().collect();
+        flattened.sort_unstable();
+        assert_eq!(flattened, selected);
+        assert!(r.groups.iter().all(|g| g.iter().all(|&u| g.iter().all(|v|
+            !graph.cell_membership[u].all_inequality_peers.contains(v)))));
+    }
+    assert_eq!(graph.selected_peer_color_demand(&[0,1,2,3]).unwrap().minimum_symbols,4);
+    assert!(graph.selected_peer_color_demand(&[0,0]).is_none());
+    assert!(graph.selected_peer_color_demand(&[16]).is_none());
+}
