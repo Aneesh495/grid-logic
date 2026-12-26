@@ -187,3 +187,34 @@ fn hodoku_codecs_cost_model_and_rule_audit() {
     assert!(svg.starts_with("<svg "));
     assert!(svg.contains("</svg>"));
 }
+
+#[test]
+fn candidate_set_algebra_across_alphabet_boundaries() {
+    use std::collections::BTreeSet;
+    for a in [1usize, 63, 64, 65, 100, 128, 129, 256] {
+        for b in [1usize, 63, 64, 65, 100, 128, 129, 256] {
+            let left: BTreeSet<u16> = (1..=a as u16).filter(|x| x % 3 != 0).collect();
+            let right: BTreeSet<u16> = (1..=b as u16).filter(|x| x % 5 != 0).collect();
+            let mut x = CandidateSet::empty(a);
+            let mut y = CandidateSet::empty(b);
+            for &v in &left { x.insert(v); }
+            for &v in &right { y.insert(v); }
+            let mut intersection = x.clone();
+            let expected: Vec<_> = left.intersection(&right).copied().collect();
+            assert_eq!(intersection.intersect_with(&y), expected.len() != left.len());
+            assert_eq!(intersection.to_vec(), expected, "intersection {a}/{b}");
+            let mut union = x.clone();
+            let expected: Vec<_> = left.union(&right).copied().filter(|v| *v as usize <= a).collect();
+            assert_eq!(union.union_with(&y), expected.len() != left.len());
+            assert_eq!(union.to_vec(), expected, "union {a}/{b}");
+            assert_eq!(union.len(), expected.len());
+            let mut difference = x.clone();
+            let expected: Vec<_> = left.difference(&right).copied().collect();
+            assert_eq!(difference.remove_all(&y), expected.len() != left.len());
+            assert_eq!(difference.to_vec(), expected, "difference {a}/{b}");
+            assert_eq!(x.is_subset_of(&y), left.is_subset(&right), "subset {a}/{b}");
+            assert_eq!(x.intersects(&y), !left.is_disjoint(&right));
+        }
+    }
+    assert!(!CandidateSet::singleton(129, 129).is_subset_of(&CandidateSet::full(64)));
+}
