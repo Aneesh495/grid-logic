@@ -15,6 +15,7 @@ pub mod error;
 pub mod hodoku_codec;
 pub mod human_notation;
 pub mod human_profile;
+pub mod latin_trade_study;
 pub mod notes_state;
 pub mod plugin;
 pub mod rng;
