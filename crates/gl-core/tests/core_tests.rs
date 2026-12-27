@@ -307,3 +307,35 @@ fn selected_peer_forests_match_direct_fictional_puzzle_edge_enumerator() {
     assert!(graph.selected_peer_tree_profile(&[0,0]).is_none());
     assert!(graph.selected_peer_tree_profile(&[16]).is_none());
 }
+
+
+#[test]
+fn filled_puzzle_cells_cannot_acquire_pencil_marks() {
+    let mut spec = PuzzleSpec::new_classic(GridDims::rectangular(2, 2));
+    spec.givens[0] = 1;
+    let mut board = notes_state::BoardMarkup::from_spec(&spec);
+    board.toggle_center_note(0, 2);
+    board.toggle_corner_note(0, 2);
+    assert!(board.center_notes[0].is_empty());
+    assert!(board.corner_notes[0].is_empty());
+
+    board.toggle_center_note(1, 1);
+    board.toggle_corner_note(1, 3);
+    assert_eq!(board.center_notes[1], vec![1]);
+    assert_eq!(board.corner_notes[1], vec![3]);
+    board.set_value(&spec, 1, 2, false);
+    board.toggle_center_note(1, 4);
+    board.toggle_corner_note(1, 3);
+    assert!(board.center_notes[1].is_empty());
+    assert!(board.corner_notes[1].is_empty());
+
+    board.set_value(&spec, 1, 0, false);
+    board.toggle_center_note(1, 4);
+    board.toggle_corner_note(1, 3);
+    assert_eq!(board.center_notes[1], vec![4]);
+    assert_eq!(board.corner_notes[1], vec![3]);
+    board.toggle_center_note(1, 4);
+    board.toggle_corner_note(1, 3);
+    assert!(board.center_notes[1].is_empty());
+    assert!(board.corner_notes[1].is_empty());
+}

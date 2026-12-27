@@ -62,9 +62,13 @@ impl BoardMarkup {
         }
     }
 
-    /// Toggles a candidate digit inside `center_notes[cell]`.
+    /// Toggles a candidate digit in an empty cell's center notes.
     pub fn toggle_center_note(&mut self, cell: usize, sym: u16) {
-        if cell >= self.center_notes.len() || sym == 0 || sym as usize > self.size {
+        if cell >= self.center_notes.len()
+            || self.values.get(cell) != Some(&0)
+            || sym == 0
+            || sym as usize > self.size
+        {
             return;
         }
         let notes = &mut self.center_notes[cell];
@@ -76,9 +80,13 @@ impl BoardMarkup {
         }
     }
 
-    /// Toggles a candidate digit inside `corner_notes[cell]`.
+    /// Toggles a candidate digit in an empty cell's corner notes.
     pub fn toggle_corner_note(&mut self, cell: usize, sym: u16) {
-        if cell >= self.corner_notes.len() || sym == 0 || sym as usize > self.size {
+        if cell >= self.corner_notes.len()
+            || self.values.get(cell) != Some(&0)
+            || sym == 0
+            || sym as usize > self.size
+        {
             return;
         }
         let notes = &mut self.corner_notes[cell];
