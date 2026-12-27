@@ -36,8 +36,10 @@ pub fn summarize_calibration(items: &[DifficultyAssessment]) -> CalibrationSumma
     scores.sort_unstable();
     let n = items.len();
     let mean_score = scores.iter().map(|&s| s as f64).sum::<f64>() / n as f64;
+    // Preserve the existing integer upper-median convention. For p95, use
+    // the empirical nearest rank ceil(0.95*n), without overflowing n*95.
     let median_score = scores[n / 2];
-    let p95_idx = ((n - 1) * 95) / 100;
+    let p95_idx = n - n / 20 - 1;
     let p95_score = scores[p95_idx];
 
     let mean_givens = items.iter().map(|x| x.given_count as f64).sum::<f64>() / n as f64;
@@ -69,5 +71,41 @@ pub fn summarize_calibration(items: &[DifficultyAssessment]) -> CalibrationSumma
         mean_tutor_steps,
         branching_fraction,
         band_histogram,
+    }
+}
+
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use gl_tutor::TechniqueTier;
+
+    fn assessment(score: u32) -> DifficultyAssessment {
+        DifficultyAssessment {
+            band: DifficultyBand::Easy,
+            score,
+            max_tier: TechniqueTier::Basic,
+            max_technique: None,
+            tutor_steps: 0,
+            tutor_weight: 0,
+            requires_branching: false,
+            branch_width: 1,
+            solver_nodes: 0,
+            solver_conflicts: 0,
+            given_count: 0,
+            given_percent: 0,
+        }
+    }
+
+    #[test]
+    fn empirical_p95_uses_the_smallest_rank_covering_95_percent() {
+        for n in 1..=100 {
+            let items: Vec<_> = (1..=n).rev().map(assessment).collect();
+            let summary = summarize_calibration(&items);
+            let expected = (1..=n).find(|rank| 100 * rank >= 95 * n).unwrap();
+            assert_eq!(summary.p95_score, expected);
+            assert_eq!(summary.median_score, n / 2 + 1);
+        }
+        assert_eq!(summarize_calibration(&[]).p95_score, 0);
     }
 }
