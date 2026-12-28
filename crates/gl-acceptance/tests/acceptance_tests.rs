@@ -110,8 +110,10 @@ fn acceptance_pilot_and_five_semantic_negative_controls_pass() {
     assert!(inflated.errors.iter().any(|e| e.contains("independent")));
     rewrite_crosscheck_summary(&dir, &summary);
 
-    eprintln!("cross-check evidence: {} independent, {} inconclusive, {} deep oracle decisive / {} attempted",
-        cross_conclusive, cross_inconclusive, conclusive, 882);
+    // Use the actual stderr writer so hosted test harness output retains the
+    // measured denominators on a successful run as well as a failed one.
+    let evidence = format!("cross-check evidence: {cross_conclusive} independent, {cross_inconclusive} inconclusive, {conclusive} deep oracle decisive / 882 attempted\n");
+    std::io::Write::write_all(&mut std::io::stderr(), evidence.as_bytes()).unwrap();
 
     // The full pilot denominator must correspond to actual independently checked
     // records rather than a sample. A missing record cannot receive acceptance.
