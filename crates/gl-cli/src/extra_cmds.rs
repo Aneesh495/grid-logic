@@ -61,12 +61,15 @@ pub fn cmd_audit_spec(
 pub fn cmd_cross_check(seed: u64, count: usize) -> Result<i32, String> {
     let mut passed = 0usize;
     let mut failed = 0usize;
+    let mut inconclusive = 0usize;
     let budget = SolverBudget::interactive();
     for i in 0..count {
         let (_cat, spec) = synthesize_crosscheck_board(seed, i);
         let res = cross_validate_backends(&spec, 2, budget);
-        if res.agreed {
+        if res.independently_agreed() {
             passed += 1;
+        } else if res.agreed {
+            inconclusive += 1;
         } else {
             failed += 1;
         }
@@ -75,6 +78,7 @@ pub fn cmd_cross_check(seed: u64, count: usize) -> Result<i32, String> {
         "seed": seed,
         "attempted": count,
         "agreed": passed,
+        "inconclusive": inconclusive,
         "disagreed": failed
     });
     println!("{}", serde_json::to_string_pretty(&summary).map_err(|e| e.to_string())?);

@@ -25,6 +25,19 @@ pub struct CrossBackendAgreement {
     pub per_backend: Vec<(SolverBackend, SolveStatus, u64)>,
 }
 
+impl CrossBackendAgreement {
+    /// A lack of contradictions is not a second independent decisive answer.
+    pub fn independently_agreed(&self) -> bool {
+        if !self.agreed { return false; }
+        let decisive: std::collections::HashSet<_> = self.per_backend.iter()
+            .filter(|(_, status, _)| matches!(status,
+                SolveStatus::Unique | SolveStatus::Multiple | SolveStatus::Unsat))
+            .map(|(backend, _, _)| *backend)
+            .collect();
+        decisive.len() >= 2
+    }
+}
+
 /// Runs enabled backends in parallel threads with a shared [`CancellationToken`].
 /// As soon as any thread finishes with a decisive result (`Unique`, `Multiple`, `Unsat`),
 /// the sibling threads are cancelled cleanly via the shared token.
@@ -125,29 +138,46 @@ pub fn cross_validate_backends(
     limit: usize,
     budget: SolverBudget,
 ) -> CrossBackendAgreement {
-    let mut strategies = vec![
-        (SolverBackend::CpTrail, SolverStrategy::CpTrail),
-    ];
+    cross_validate_backends_with(spec, limit, budget, |_| {})
+}
+
+/// Also exposes each actual response to an independent caller-side certificate checker.
+pub fn cross_validate_backends_with(
+    spec: &PuzzleSpec,
+    limit: usize,
+    budget: SolverBudget,
+    mut observe: impl FnMut(&EngineResponse),
+) -> CrossBackendAgreement {
+    let mut strategies = vec![SolverStrategy::CpTrail];
     if !spec.variants.killer && !spec.variants.thermometer && !spec.variants.arrow {
-        strategies.push((SolverBackend::ExactCoverDlx, SolverStrategy::Dlx));
+        strategies.push(SolverStrategy::Dlx);
     }
     if spec.dims.size <= 16 {
-        strategies.push((SolverBackend::CdclSat, SolverStrategy::Sat));
+        strategies.push(SolverStrategy::Sat);
     }
 
+    let responses: Vec<_> = strategies.into_iter().map(|strat| {
+        let resp = SolverEngine::count_with_certificates(
+            spec, limit, strat, budget, CancellationToken::new(),
+        );
+        observe(&resp);
+        resp
+    }).collect();
+    compare_backend_responses(&responses)
+}
+
+/// Compare recorded actual backend identities, not the requested strategies.
+pub fn compare_backend_responses(responses: &[EngineResponse]) -> CrossBackendAgreement {
     let mut per_backend = Vec::new();
     let mut decisive_statuses = Vec::new();
     let mut unique_solutions = Vec::new();
     let mut details = Vec::new();
 
-    for (backend, strat) in strategies {
-        let resp = SolverEngine::count_with_certificates(
-            spec,
-            limit,
-            strat,
-            budget,
-            CancellationToken::new(),
-        );
+    for resp in responses {
+        let Some(backend) = resp.stats.backend else {
+            details.push(format!("response {:?} has no backend identity", resp.status));
+            continue;
+        };
         per_backend.push((backend, resp.status, resp.stats.elapsed_ms));
         if matches!(
             resp.status,

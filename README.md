@@ -59,3 +59,15 @@ completed independent tiny-oracle replays and structural-only checks. A bounded
 or unavailable oracle replay is not a mathematical proof of uniqueness.
 Historical hash-only rows cannot pass this stronger acceptance gate; regenerate
 the evidence bundle rather than treat an archived hash as a retained proof.
+
+The cross-check summary distinguishes an absence of contradictory results from
+agreement of at least two distinct recorded decisive solver backends. Every
+provided certificate from both the fast and deep comparisons is checked, and
+bounded or inconclusive comparisons are reported separately. The deep sample
+selects complete generator phases (16 indices in each 160) rather than every
+tenth index, covering all nine generated categories in the 10,000-board run.
+Tiny-oracle attempts are limited to the sampled boards of size at most six;
+decisive and inconclusive oracle outcomes have separate counts. The aggregate
+verifier reconciles these denominators but does not re-execute all 10,000 boards
+or claim independent proof of every bounded search. Older cross-check summaries
+lack these observed denominators and must be regenerated for current acceptance.

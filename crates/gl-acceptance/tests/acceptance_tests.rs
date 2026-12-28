@@ -61,6 +61,29 @@ fn acceptance_pilot_and_five_semantic_negative_controls_pass() {
     assert_eq!(summary.by_category.len(), 9);
     assert_eq!(summary.large_and_cancellation_checks.len(), 2);
 
+    // Every generator phase must occur in the independent deep sample.
+    // The typed read above verified the envelope digest. Inspect the raw
+    // payload here so the regression also compiles against the legacy schema.
+    let envelope: serde_json::Value = serde_json::from_slice(
+        &std::fs::read(dir.join("crosscheck_summary.json")).unwrap()).unwrap();
+    let sampling = &envelope["payload"];
+    for name in ["classic_4x4", "classic_6x6", "classic_9x9", "diagonal_6x6",
+        "anti_knight_6x6", "jigsaw_4x4", "killer_thermo_4x4"] {
+        assert_eq!(sampling["deep_by_category"][name], 126, "deep sample {name}");
+    }
+    for name in ["unsat_4x4", "arrow_4x4"] {
+        assert_eq!(sampling["deep_by_category"][name], 63, "deep sample {name}");
+    }
+    assert_eq!(sampling["oracle_attempted"], 882);
+    let conclusive = sampling["oracle_conclusive"].as_u64().unwrap();
+    let inconclusive = sampling["oracle_inconclusive"].as_u64().unwrap();
+    assert_eq!(conclusive + inconclusive, 882);
+    assert!(conclusive > 0);
+    let cross_conclusive = sampling["independent_agreement"].as_u64().unwrap();
+    let cross_inconclusive = sampling["inconclusive_boards"].as_u64().unwrap();
+    assert_eq!(cross_conclusive + cross_inconclusive, 10_000);
+    assert!(cross_conclusive > 0);
+
     // Rehash altered cross-check evidence. A declared successful gate must
     // not stand in for a missing completed board.
     let mut altered = summary.clone();
@@ -70,6 +93,27 @@ fn acceptance_pilot_and_five_semantic_negative_controls_pass() {
     assert!(!inconsistent.accepted, "rehashing must not hide an incomplete cross-check");
     assert!(inconsistent.errors.iter().any(|err| err.contains("cross-check")));
     rewrite_crosscheck_summary(&dir, &summary);
+
+    let mut altered = summary.clone();
+    *altered.deep_by_category.get_mut("arrow_4x4").unwrap() -= 1;
+    rewrite_crosscheck_summary(&dir, &altered);
+    let missing_phase = verifier::verify_evidence_bundle(&dir, false).unwrap();
+    assert!(!missing_phase.accepted);
+    assert!(missing_phase.errors.iter().any(|e| e.contains("deep-sampling")));
+    rewrite_crosscheck_summary(&dir, &summary);
+
+    let mut altered = summary.clone();
+    altered.independent_agreement += 1;
+    rewrite_crosscheck_summary(&dir, &altered);
+    let inflated = verifier::verify_evidence_bundle(&dir, false).unwrap();
+    assert!(!inflated.accepted);
+    assert!(inflated.errors.iter().any(|e| e.contains("independent")));
+    rewrite_crosscheck_summary(&dir, &summary);
+
+    // Use the actual stderr writer so hosted test harness output retains the
+    // measured denominators on a successful run as well as a failed one.
+    let evidence = format!("cross-check evidence: {cross_conclusive} independent, {cross_inconclusive} inconclusive, {conclusive} deep oracle decisive / 882 attempted\n");
+    std::io::Write::write_all(&mut std::io::stderr(), evidence.as_bytes()).unwrap();
 
     // The full pilot denominator must correspond to actual independently checked
     // records rather than a sample. A missing record cannot receive acceptance.

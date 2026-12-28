@@ -68,6 +68,21 @@ pub struct CrossCheckSummary {
     pub unresolved_or_cancelled: usize,
     pub elapsed_ms: u64,
     pub by_category: BTreeMap<String, usize>,
+    /// Deep sample covers complete generator phases; these are observed counts.
+    #[serde(default)]
+    pub deep_by_category: BTreeMap<String, usize>,
+    #[serde(default)]
+    pub independent_agreement: usize,
+    #[serde(default)]
+    pub inconclusive_boards: usize,
+    #[serde(default)]
+    pub board_disagreements: usize,
+    #[serde(default)]
+    pub oracle_attempted: usize,
+    #[serde(default)]
+    pub oracle_conclusive: usize,
+    #[serde(default)]
+    pub oracle_inconclusive: usize,
     pub large_and_cancellation_checks: Vec<LargeCheckRecord>,
 }
 

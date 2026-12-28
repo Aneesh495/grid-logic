@@ -104,6 +104,36 @@ pub fn verify_evidence_bundle(
     {
         errors.push("cross-check completed/category/status denominators are inconsistent".into());
     }
+    // The generator uses a fixed 16-index phase cycle; the deep sample
+    // selects the first 16 positions of each 160-index block. Reconstruct
+    // the expected aggregate without executing or trusting the solver.
+    if let Some(n) = categories_total {
+        let phases = ["classic_4x4", "classic_6x6", "classic_9x9", "diagonal_6x6",
+            "anti_knight_6x6", "jigsaw_4x4", "killer_thermo_4x4", "unsat_4x4",
+            "classic_4x4", "classic_6x6", "classic_9x9", "diagonal_6x6",
+            "anti_knight_6x6", "jigsaw_4x4", "killer_thermo_4x4", "arrow_4x4"];
+        let (mut expected, mut expected_deep) = (BTreeMap::new(), BTreeMap::new());
+        for (phase, name) in phases.iter().enumerate() {
+            let full = n / 16 + usize::from(n % 16 > phase);
+            let deep = n / 160 + usize::from(n % 160 > phase);
+            if full > 0 { *expected.entry(name.to_string()).or_insert(0usize) += full; }
+            if deep > 0 { *expected_deep.entry(name.to_string()).or_insert(0usize) += deep; }
+        }
+        let oracle_expected = expected_deep.iter()
+            .filter(|(name, _)| name.as_str() != "classic_9x9")
+            .map(|(_, n)| *n).sum::<usize>();
+        if crosscheck.by_category != expected
+            || crosscheck.deep_by_category != expected_deep
+            || crosscheck.oracle_attempted != oracle_expected
+            || crosscheck.oracle_conclusive.checked_add(crosscheck.oracle_inconclusive) != Some(oracle_expected)
+            || crosscheck.independent_agreement.checked_add(crosscheck.inconclusive_boards)
+                .and_then(|x| x.checked_add(crosscheck.board_disagreements)) != Some(n)
+            || crosscheck.board_disagreements != 0
+            || crosscheck.inconclusive_boards.checked_add(1) != Some(crosscheck.unresolved_or_cancelled)
+        {
+            errors.push("cross-check independent, deep-sampling, or oracle denominators are inconsistent".into());
+        }
+    }
     let crosscheck_gates: Vec<_> = manifest.gates.iter()
         .filter(|gate| gate.gate_id == "crosscheck_10k_and_large_cancel").collect();
     if crosscheck_gates.len() != 1
