@@ -20,7 +20,7 @@ pub use exhaustive_audit::{verify_exhaustive_solution_set, ExhaustiveComparisonR
 pub use external_bundle::{
     verify_external_submission, ExternalProofSubmission, ExternalVerificationOutcome,
 };
-pub use holdout_oracle::{evaluate_holdout_case, HoldoutCheckRecord, HoldoutExpectedStatus};
+pub use holdout_oracle::{evaluate_holdout_case, HoldoutCheckRecord, HoldoutEvidence, HoldoutExpectedStatus};
 pub use proof_checker::{CertificateVerifier, VerificationVerdict};
 pub use tiny_solver::{TinyOracleResult, TinyOracleSolver};
 pub use trace_replay::{replay_trace_checkpoints, TraceReplaySummary};

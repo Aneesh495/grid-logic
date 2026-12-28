@@ -52,7 +52,16 @@ fn acceptance_pilot_and_five_semantic_negative_controls_pass() {
         gl_core::read_verified_json(&dir.join(name)).unwrap();
     assert_eq!(original_holdouts.len(), gl_generator::curated_holdout_fixtures().len());
     assert_eq!(report.holdouts_replayed, original_holdouts.len());
-    for case in ["wrong_status", "missing_row", "duplicate_row", "wrong_id", "wrong_record", "existence_only", "wrong_rollup"] {
+    assert_eq!(report.holdout_oracle_exhaustive + report.holdout_distinct_witnesses
+        + report.holdout_structural_only + report.holdout_bounded_reports, report.holdouts_replayed);
+    assert_eq!(report.holdout_distinct_witnesses, 2);
+    assert_eq!(report.holdout_bounded_reports, 1);
+    assert!(report.holdout_oracle_exhaustive > 0);
+    let evidence = format!("holdout evidence: {} oracle exhausted, {} distinct witnesses, {} structural-only, {} bounded\n",
+        report.holdout_oracle_exhaustive, report.holdout_distinct_witnesses,
+        report.holdout_structural_only, report.holdout_bounded_reports);
+    std::io::Write::write_all(&mut std::io::stderr(), evidence.as_bytes()).unwrap();
+    for case in ["wrong_status", "missing_row", "duplicate_row", "wrong_id", "wrong_record", "wrong_evidence", "existence_only", "wrong_rollup"] {
         let mut rows = original_holdouts.clone();
         match case {
             "wrong_status" => rows[0].status = gl_core::SolveStatus::Multiple,
@@ -60,6 +69,7 @@ fn acceptance_pilot_and_five_semantic_negative_controls_pass() {
             "duplicate_row" => { rows.push(rows[0].clone()); },
             "wrong_id" => rows[0].id = "substituted_fixture".into(),
             "wrong_record" => rows[0].check_record.case_id = "other_fixture".into(),
+            "wrong_evidence" => rows[0].check_record.evidence = gl_verifier::HoldoutEvidence::DistinctWitnesses,
             "existence_only" => {
                 let unique = rows[0].certificates.iter().find_map(|c| match c {
                     gl_core::TypedCertificate::Uniqueness(u) => Some(u.clone()),
