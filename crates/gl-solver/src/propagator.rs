@@ -258,6 +258,11 @@ fn propagate_killer(
         return Ok(changed);
     }
 
+    // Reachable sums preserve holes in repeated-value domains and scale to long cages.
+    if !distinct && cells.len() <= 64 && target <= 127 {
+        return crate::killer_dp_exact::propagate_nondistinct_sum_dp(state, cells, target as usize, size);
+    }
+
     // Exact backtracking feasibility union for small/medium cages (standard profile)
     if cells.len() <= 8 && size <= 25 {
         let k = cells.len();
