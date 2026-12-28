@@ -75,7 +75,8 @@ export const App: React.FC = () => {
 
   const [presets, setPresets] = useState<PuzzlePreset[]>(OFFLINE_BUILTIN_PRESETS);
   const [savedSessions, setSavedSessions] = useState<SavedSession[]>([]);
-  const [selectedCell, setSelectedCell] = useState(0);
+  const [selection, setSelectedCell] = useState(0);
+  const selectedCell = selection < spec.dims.size * spec.dims.size ? selection : 0;
   const [notesMode, setNotesMode] = useState(false);
   const [toolMode, setToolMode] = useState<EditorToolMode>("play");
   const [jigsawBrush, setJigsawBrush] = useState(0);
@@ -387,23 +388,29 @@ export const App: React.FC = () => {
         return;
       }
 
+      // Alt+N/H are explicit shortcuts at every size. Bare N/H remain
+      // shortcuts only on profiles where they are not legal symbols.
+      const lowerKey = e.key.toLowerCase();
+      const sym = labelToSymbol(e.key, size);
+      if (!e.ctrlKey && !e.metaKey && (e.altKey || sym === null)) {
+        if (lowerKey === "n") {
+          e.preventDefault();
+          setNotesMode((m) => !m);
+          return;
+        }
+        if (lowerKey === "h") {
+          e.preventDefault();
+          void handleRequestStep();
+          return;
+        }
+      }
+      // Never turn browser/OS modifier chords into cell entries.
+      if (e.ctrlKey || e.metaKey || e.altKey) return;
       if (e.key === "Backspace" || e.key === "Delete" || e.key === "0") {
         e.preventDefault();
         enterSymbol(cellIdx, 0);
         return;
       }
-      if (e.key.toLowerCase() === "n") {
-        e.preventDefault();
-        setNotesMode((m) => !m);
-        return;
-      }
-      if (e.key.toLowerCase() === "h") {
-        e.preventDefault();
-        void handleRequestStep();
-        return;
-      }
-
-      const sym = labelToSymbol(e.key, size);
       if (sym !== null && sym > 0) {
         e.preventDefault();
         enterSymbol(cellIdx, sym);
@@ -496,7 +503,7 @@ export const App: React.FC = () => {
   })();
 
   const size = spec.dims.size;
-  const keypadSymbols = Array.from({ length: Math.min(size, 25) }, (_, i) => i + 1);
+  const keypadSymbols = Array.from({ length: size }, (_, i) => i + 1);
   const playConflicts = showConflicts ? findGridConflicts(spec, playGrid) : [];
   const combinedDiagnostics = [
     ...(validation?.diagnostics ?? []),
@@ -569,7 +576,7 @@ export const App: React.FC = () => {
             aria-pressed={notesMode}
             onClick={() => setNotesMode((m) => !m)}
           >
-            Notes (N): {notesMode ? "ON" : "OFF"}
+            Notes ({size >= 23 ? "Alt+N" : "N / Alt+N"}): {notesMode ? "ON" : "OFF"}
           </button>
           <button
             type="button"
@@ -651,7 +658,14 @@ export const App: React.FC = () => {
                 key={sym}
                 type="button"
                 className="keypad-btn"
+                aria-label={`Enter ${symbolToLabel(sym, size)}`}
                 onClick={() => enterSymbol(selectedCell, sym)}
+                onKeyDown={e => {
+                  if (e.key === "Enter" || e.key === " ") {
+                    e.preventDefault();
+                    if (!e.repeat) enterSymbol(selectedCell, sym);
+                  }
+                }}
               >
                 {symbolToLabel(sym, size)}
               </button>

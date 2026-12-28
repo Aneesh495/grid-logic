@@ -121,6 +121,10 @@ body {
   box-shadow: 0 2px 8px rgba(15, 23, 42, 0.06);
 }
 
+.board-scroll-extended {
+  max-height: min(70vh, 720px);
+}
+
 .sudoku-board {
   position: relative;
   display: flex;
@@ -143,6 +147,7 @@ body {
 
 .board-cell {
   position: relative;
+  flex: none;
   padding: 0;
   margin: 0;
   border-style: solid;
@@ -211,6 +216,12 @@ body {
   font-size: 0.58rem;
   line-height: 1;
   color: #475569;
+}
+
+.note-digit {
+  min-width: 0;
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
 }
 
 .note-eliminated {

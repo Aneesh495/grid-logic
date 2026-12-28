@@ -61,7 +61,12 @@ export const GridBoard: React.FC<GridBoardProps> = ({
   }, []);
   const size = spec.dims.size;
   const totalCells = size * size;
-  const cellPx = Math.max(24, Math.round((size <= 9 ? 54 : size <= 16 ? 38 : 28) * zoomScale));
+  const noteCols = Math.ceil(Math.sqrt(size));
+  // Keep the complete candidate lattice legible at the default zoom.
+  // Extended grids scroll instead of compressing 64 labels into 28 pixels.
+  const baseCellPx = size <= 9 ? 54 : size <= 16 ? 48 : noteCols * (size > 35 ? 16 : 14) + 6;
+  const cellPx = Math.max(24, Math.round(baseCellPx * zoomScale));
+  const noteFontPx = Math.min(11, Math.max(4, cellPx * .85 / noteCols / (size > 35 ? 1.5 : 1)));
   const boardPx = size * cellPx;
 
   const selRow = Math.floor(selectedCell / size);
@@ -124,7 +129,7 @@ export const GridBoard: React.FC<GridBoardProps> = ({
   };
 
   return (
-    <div className="board-scroll-wrap">
+    <div className={`board-scroll-wrap ${size > 16 ? "board-scroll-extended" : ""}`}>
       <div
         className={`sudoku-board ${highContrast ? "high-contrast" : ""}`}
         style={{ width: boardPx, height: boardPx }}
@@ -344,7 +349,12 @@ export const GridBoard: React.FC<GridBoardProps> = ({
                 ariaParts.push("Knight peer of selected");
               }
 
-              const noteCols = size <= 9 ? 3 : size <= 16 ? 4 : 5;
+              const visibleNotes = [...new Set([...cellNotes, ...(cellElims ?? [])])]
+                .filter(sym => Number.isInteger(sym) && sym >= 1 && sym <= size)
+                .sort((a, b) => a - b);
+              if (cellElims?.size) {
+                ariaParts.push(`Eliminated ${[...cellElims].sort((a, b) => a - b).map(n => symbolToLabel(n, size)).join(" ")}`);
+              }
 
               return (
                 <button
@@ -353,6 +363,7 @@ export const GridBoard: React.FC<GridBoardProps> = ({
                   role="gridcell"
                   aria-label={ariaParts.join(", ")}
                   aria-selected={isSelected}
+                  aria-readonly={toolMode === "play" && givenVal > 0}
                   tabIndex={isSelected ? 0 : -1}
                   data-cell-index={idx}
                   className={`board-cell ${givenVal > 0 ? "is-given" : "is-editable"} ${
@@ -401,28 +412,28 @@ export const GridBoard: React.FC<GridBoardProps> = ({
                     <span className="cell-value val-hint-place">
                       {symbolToLabel(placedByStep, size)}
                     </span>
-                  ) : cellNotes.length > 0 || (cellElims && cellElims.size > 0) ? (
+                  ) : visibleNotes.length > 0 ? (
                     <span
                       className="cell-notes-grid"
-                      style={{ gridTemplateColumns: `repeat(${noteCols}, 1fr)` }}
+                      style={{
+                        gridTemplateColumns: `repeat(${noteCols}, minmax(0, 1fr))`,
+                        gridTemplateRows: `repeat(${noteCols}, minmax(0, 1fr))`,
+                        fontSize: noteFontPx,
+                      }}
                     >
-                      {Array.from(
-                        { length: Math.min(size, noteCols * noteCols) },
-                        (_, ni) => {
-                          const sym = ni + 1;
-                          const hasNote = cellNotes.includes(sym);
-                          const isElim = cellElims?.has(sym) ?? false;
-                          if (!hasNote && !isElim) return <span key={sym} />;
-                          return (
-                            <span
-                              key={sym}
-                              className={`note-digit ${isElim ? "note-eliminated" : ""}`}
-                            >
-                              {symbolToLabel(sym, size)}
-                            </span>
-                          );
-                        }
-                      )}
+                      {visibleNotes.map(sym => (
+                        <span
+                          key={sym}
+                          data-note-symbol={sym}
+                          className={`note-digit ${cellElims?.has(sym) ? "note-eliminated" : ""}`}
+                          style={{
+                            gridColumn: (sym - 1) % noteCols + 1,
+                            gridRow: Math.floor((sym - 1) / noteCols) + 1,
+                          }}
+                        >
+                          {symbolToLabel(sym, size)}
+                        </span>
+                      ))}
                     </span>
                   ) : null}
 

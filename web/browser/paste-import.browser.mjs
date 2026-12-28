@@ -125,6 +125,7 @@ try {
   }
   async function focusCell(i) {
     await evaluate(`${cell(i)}.click(); ${cell(i)}.focus()`);
+    await until(() => evaluate(`${cell(i)}.getAttribute("aria-selected")==="true"`), "Grid selection did not settle");
   }
   async function key(key, modifiers=0) {
     const code=key.length===1 && /[a-z]/i.test(key) ? "Key"+key.toUpperCase() : key;
@@ -166,7 +167,10 @@ try {
   for (const [b, labels] of [[5, ["A","P"]], [6, ["Z","36"]], [8, ["Z","36","64"]]]) {
     await check(`${b*b}x${b*b} highest candidates through keyboard-accessible keypad`, async () => {
       await loadSize(b); await focusCell(1); await setNotes(true);
-      for (const label of labels) await enterViaKeypad(label);
+      for (let i=0;i<labels.length;i++) {
+        await enterViaKeypad(labels[i]);
+        await until(() => evaluate(`${cell(1)}.getAttribute('aria-label').includes('Notes ${labels.slice(0,i+1).join(" ")}')`), "Keypad did not enter "+labels[i]);
+      }
       await until(() => evaluate(`${cell(1)}.getAttribute('aria-label').includes('Notes ${labels.join(" ")}')`), "Candidate state was not announced");
       assert.deepEqual(await noteLabels(1), labels, "A candidate was omitted from the displayed grid");
       const box = await evaluate(`Array.from(${cell(1)}.querySelectorAll('.note-digit'), e => {
@@ -174,6 +178,10 @@ try {
         return {label:e.textContent,positive:r.width>0&&r.height>0,inside:r.x>=p.x-1&&r.y>=p.y-1&&r.right<=p.right+1&&r.bottom<=p.bottom+1};
       })`);
       assert.ok(box.every(x=>x.positive&&x.inside), "candidate glyphs overflow their note grid: "+JSON.stringify(box));
+      if (b>5) {
+        const scroll = await evaluate("(()=>{const e=document.querySelector('.board-scroll-wrap');return [e.scrollWidth>e.clientWidth,e.scrollHeight>e.clientHeight]})()");
+        assert.deepEqual(scroll,[true,true],"Extended board must scroll in both directions");
+      }
     });
   }
   for (const b of [6,8]) {
