@@ -5,7 +5,8 @@ fn acceptance_pilot_and_five_semantic_negative_controls_pass() {
     let dir = std::env::temp_dir().join("gl_acceptance_pilot_test");
     let _ = std::fs::remove_dir_all(&dir);
 
-    let man = runner::run_acceptance(&dir, 2026, 40, false).unwrap();
+    // Always exercise the actual 10,000-board contract; only the generator corpus is scaled.
+    let man = runner::run_acceptance(&dir, 2026, 10_000, false).unwrap();
     assert!(
         man.gates.iter().all(|g| g.status == "passed"),
         "not all gates passed: {:?}",
@@ -43,6 +44,32 @@ fn acceptance_pilot_and_five_semantic_negative_controls_pass() {
         .negative_controls
         .iter()
         .all(|nc| nc.rejected_as_expected));
+
+    let summary: gl_acceptance::bundle::CrossCheckSummary =
+        gl_core::read_verified_json(&dir.join("crosscheck_summary.json")).unwrap();
+    assert_eq!(summary.total_attempted, 10_002);
+    assert_eq!(summary.total_completed, 10_002);
+    assert_eq!(summary.agreed, 10_002);
+    assert_eq!(summary.disagreed, 0);
+    for name in ["classic_4x4", "classic_6x6", "classic_9x9", "diagonal_6x6",
+        "anti_knight_6x6", "jigsaw_4x4", "killer_thermo_4x4"] {
+        assert_eq!(summary.by_category.get(name), Some(&1250), "{name}");
+    }
+    for name in ["unsat_4x4", "arrow_4x4"] {
+        assert_eq!(summary.by_category.get(name), Some(&625), "{name}");
+    }
+    assert_eq!(summary.by_category.len(), 9);
+    assert_eq!(summary.large_and_cancellation_checks.len(), 2);
+
+    // Rehash altered cross-check evidence. A declared successful gate must
+    // not stand in for a missing completed board.
+    let mut altered = summary.clone();
+    altered.total_completed -= 1;
+    rewrite_crosscheck_summary(&dir, &altered);
+    let inconsistent = verifier::verify_evidence_bundle(&dir, false).unwrap();
+    assert!(!inconsistent.accepted, "rehashing must not hide an incomplete cross-check");
+    assert!(inconsistent.errors.iter().any(|err| err.contains("cross-check")));
+    rewrite_crosscheck_summary(&dir, &summary);
 
     // The full pilot denominator must correspond to actual independently checked
     // records rather than a sample. A missing record cannot receive acceptance.
@@ -109,5 +136,20 @@ fn rewrite_corpus_and_manifest(
             file.bytes = bytes;
         }
     }
+    gl_core::write_atomic_json(&dir.join("bundle_manifest.json"), &bundle).unwrap();
+}
+
+fn rewrite_crosscheck_summary(
+    dir: &std::path::Path,
+    summary: &gl_acceptance::bundle::CrossCheckSummary,
+) {
+    let name = "crosscheck_summary.json";
+    gl_core::write_atomic_json(&dir.join(name), summary).unwrap();
+    let mut bundle: gl_acceptance::bundle::BundleManifest =
+        gl_core::read_verified_json(&dir.join("bundle_manifest.json")).unwrap();
+    let entry = bundle.files.iter_mut().find(|f| f.relative_path == name).unwrap();
+    let (hash, bytes) = gl_acceptance::bundle::sha256_file(&dir.join(name)).unwrap();
+    entry.sha256 = hash;
+    entry.bytes = bytes;
     gl_core::write_atomic_json(&dir.join("bundle_manifest.json"), &bundle).unwrap();
 }
