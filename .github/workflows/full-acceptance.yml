@@ -1,0 +1,79 @@
+name: Full acceptance evidence
+
+# This expensive gate only runs automatically when its workflow changes.
+# A maintainer can request a fresh exact-source campaign for later milestones.
+on:
+  pull_request:
+    branches: [main]
+    paths:
+      - ".github/workflows/full-acceptance.yml"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: full-acceptance-${{ github.ref }}
+  cancel-in-progress: false
+
+jobs:
+  full-corpus:
+    name: Generate and replay all 5,015 puzzle certificates
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    env:
+      CARGO_TERM_COLOR: always
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ github.event.pull_request.head.sha || github.sha }}
+      - uses: dtolnay/rust-toolchain@stable
+      - uses: Swatinem/rust-cache@v2
+      - name: Build independent acceptance runner and verifier
+        run: cargo build --locked --release -p gl-acceptance
+      - name: Execute full seeded acceptance
+        shell: bash
+        run: |
+          set -euo pipefail
+          mkdir -p campaign/bundle campaign/output
+          target/release/gl-acceptance run --out campaign/bundle --seed 20261212 > campaign/output/run.json
+          cp target/release/gl-acceptance campaign/
+          git rev-parse HEAD > campaign/source-sha.txt
+          git rev-parse 'HEAD^{tree}' > campaign/source-tree.txt
+          cp campaign/source-*.txt campaign/output/
+          tar -czf campaign/output/grid-logic-full-evidence.tar.gz -C campaign bundle gl-acceptance source-sha.txt source-tree.txt
+          (cd campaign/output && sha256sum grid-logic-full-evidence.tar.gz > SHA256SUMS.txt)
+      - name: Verify independently from a relocated archive
+        shell: bash
+        run: |
+          set -euo pipefail
+          (cd campaign/output && sha256sum -c SHA256SUMS.txt)
+          mkdir -p campaign/relocated
+          tar -xzf campaign/output/grid-logic-full-evidence.tar.gz -C campaign/relocated
+          (
+            cd campaign/relocated
+            ./gl-acceptance verify --bundle bundle
+          ) > campaign/output/verify.json
+          python3 - <<'PY'
+          import json, pathlib
+          root = pathlib.Path("campaign/output")
+          run = json.loads((root / "run.json").read_text())
+          verified = json.loads((root / "verify.json").read_text())
+          gates = {gate["gate_id"]: gate for gate in run["gates"]}
+          corpus = gates["seeded_verified_corpus"]
+          assert (corpus["attempted"], corpus["completed"], corpus["passed"], corpus["failed"]) == (5015, 5015, 5015, 0), corpus
+          assert all(gate["status"] == "passed" for gate in run["gates"]), run["gates"]
+          assert verified["accepted"], verified["errors"]
+          assert verified["corpus_records_replayed"] == verified["corpus_certificates_verified"] == 5015
+          assert verified["corpus_oracle_replayed"] + verified["corpus_structural_only"] == 5015
+          assert len(verified["negative_controls"]) == 5
+          assert all(item["rejected_as_expected"] for item in verified["negative_controls"])
+          print(f"FULL CORPUS: {verified['corpus_certificates_verified']} retained certificates; "
+                f"{verified['corpus_oracle_replayed']} oracle replayed, {verified['corpus_structural_only']} structural only")
+          PY
+      - uses: actions/upload-artifact@v4
+        with:
+          name: full-acceptance-evidence-${{ github.event.pull_request.head.sha || github.sha }}
+          path: campaign/output/
+          if-no-files-found: error
+          retention-days: 14
