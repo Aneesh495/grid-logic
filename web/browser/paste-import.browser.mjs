@@ -73,8 +73,9 @@ try {
     return response.result.value;
   }
   await send("Page.navigate", { url: process.argv[2] || "http://127.0.0.1:4173" });
-  await until(() => evaluate("document.body?.innerText.includes('Loaded offline preset library')"),
-    "Offline preset did not load");
+  const startupText = process.env.GRID_LOGIC_EXPECT_ONLINE === "1" ? "Loaded preset:" : "Loaded offline preset library";
+  await until(() => evaluate("document.body?.innerText.includes(" + JSON.stringify(startupText) + ")"),
+    "Expected preset library did not load: " + startupText);
   await evaluate("[...document.querySelectorAll('[role=tab]')].find(t => t.textContent === 'History & Save').click()");
   const board = "Array.from(document.querySelectorAll('[role=gridcell]'), c => c.getAttribute('aria-label'))";
   const initial = await until(async () => {

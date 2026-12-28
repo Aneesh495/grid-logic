@@ -19,6 +19,7 @@ Grid Logic is a general Sudoku constraint engine, exact multi-backend solver, in
 
 ```bash
 make doctor
+make bootstrap
 make build
 make test
 make demo
@@ -38,7 +39,7 @@ make acceptance
 make verify
 ```
 
-The `Full acceptance evidence` Actions workflow runs the full 5,415-row seeded campaign when its gate definition changes, or when explicitly dispatched. Its successful artifact contains the original corpus and retained certificates, the Linux verifier, exact source commit/tree, checksum, and an independently relocated replay report. The original 5,015-row campaign remains readable as a legacy profile. A census of that retained corpus found 4,968 literal puzzles and 4,677 D4/symbol classes; distinct proof hashes include provenance and are not puzzle uniqueness. The expanded campaign adds 400 independently seeded 9x9 requests and requires at least 5,000 distinct D4/symbol classes. A green pilot is not a full campaign: the report distinguishes oracle replay from structural-only verification. A workflow definition or a pending/failed run is not acceptance evidence. The [verified full campaign on December 28](https://github.com/Aneesh495/grid-logic/actions/runs/52275179922) replayed all 5,415 retained uniqueness certificates with independent exhaustion (zero structural-only), including all 450 anti-knight and 550 diagonal rows. The current diverse-full verifier requires that entire independent replay denominator; previously reported pilot and legacy profiles are still distinguished explicitly.
+The `Full acceptance evidence` Actions workflow runs the full 5,415-row seeded campaign when its gate definition changes, or when explicitly dispatched. Its successful artifact contains the original corpus and retained certificates, the Linux verifier, exact source commit/tree, checksum, and an independently relocated replay report. The original 5,015-row campaign remains readable as a legacy profile. A census of that retained corpus found 4,968 literal puzzles and 4,677 D4/symbol classes; distinct proof hashes include provenance and are not puzzle uniqueness. The expanded campaign adds 400 independently seeded 9x9 requests and requires at least 5,000 distinct D4/symbol classes. A green pilot is not a full campaign: the report distinguishes oracle replay from structural-only verification. A workflow definition or a pending/failed run is not acceptance evidence. The [verified strict full campaign on December 28](https://github.com/Aneesh495/grid-logic/actions/runs/52300347526) replayed all 5,415 retained uniqueness certificates with independent exhaustion (zero structural-only), including all 450 anti-knight and 550 diagonal rows. The current diverse-full verifier requires that entire independent replay denominator; previously reported pilot and legacy profiles are still distinguished explicitly.
 
 ## Documentation and Evidence Map
 - Architecture & Specification: [docs/architecture.md](docs/architecture.md), [docs/domain-specification.md](docs/domain-specification.md)
@@ -52,6 +53,12 @@ The `Full acceptance evidence` Actions workflow runs the full 5,415-row seeded c
 - Independent tiny-oracle enumeration cross-checks operate within configured `oracle_budget`; high-size grids (`25x25`, `36x36`) use direct rule verification and trace state-machine validation rather than full secondary enumeration.
 - Extended profile grids above `25x25` enforce arithmetic bounds propagation rather than exhaustive killer tuple enumeration.
 - OCR focuses on aligned rasterized PNG/PGM/PPM inputs paired with mandatory user review below confidence threshold `0.70`.
+
+### Verifying a Linux release package
+
+The release workflow and separate read-only package preflight share the same packaging script. A candidate must build locked Rust and web outputs, repack the identical captured payload twice, verify the SHA-256 manifests, and extract into a new directory before exercising the CLI, independent proof, full retained corpus, local API and real Chromium browser. Source and runtime archives bind their exact source commit and tree; every extracted source blob and file mode is checked against the Git tree. The pending 1.1.0 version is not a published release. Repacking one captured payload does not establish reproducible binaries across toolchains or deterministic measured timing values.
+
+From a supported extracted Linux runtime, run `./grid-logic doctor` and `./grid-logic serve --bind 127.0.0.1:8787 --static-dir web/dist`. Recheck the retained corpus with `./gl-acceptance verify --bundle evidence/acceptance`. A preflight artifact is not a published release; only a verified tag release is listed under Releases.
 
 ### Versioned corpus proof retention
 
