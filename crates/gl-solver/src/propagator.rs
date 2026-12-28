@@ -590,3 +590,104 @@ mod exact_cage_integration {
             PropOutcome::Conflict { .. }));
     }
 }
+
+#[cfg(test)]
+mod exact_arrow_integration {
+    use super::*;
+    use gl_core::{CancellationToken, CellMembership, SolverBudget};
+
+    #[test]
+    fn production_arrow_rejects_unreachable_bulb_and_propagates_mixed_cage() {
+        let mut membership = vec![CellMembership::default(); 81];
+        for cell in [0, 1, 2] {
+            membership[cell].arrow_indices.push(0);
+        }
+        for cell in [1, 3] {
+            membership[cell].killer_indices.push(1);
+        }
+        let graph = RuleGraph {
+            size: 9,
+            cell_count: 81,
+            houses: Vec::new(),
+            inequality_edges: Vec::new(),
+            arithmetic_constraints: vec![
+                ArithmeticConstraint::ArrowSum {
+                    id: "arrow".into(),
+                    bulb_cells: vec![0],
+                    shaft_cells: vec![1, 2],
+                    base_size_pill: false,
+                },
+                ArithmeticConstraint::KillerSum {
+                    id: "repeated".into(),
+                    cells: vec![1, 3],
+                    target: 4,
+                    distinct: false,
+                },
+            ],
+            cell_membership: membership,
+        };
+        let mut state = TrailState::new(9);
+        // Bulb 3 or 5 lies in the interval [2,6], but both sums are unreachable.
+        state.domains[0].set_raw_u64(0b10100);
+        state.domains[1].set_raw_u64(0b101);
+        state.domains[2].set_raw_u64(0b101);
+        state.domains[3].set_raw_u64(1);
+        let mut guard = BudgetGuard::new(SolverBudget::default(), CancellationToken::new());
+        assert!(matches!(
+            propagate_to_fixpoint(&mut state, &graph, &mut guard),
+            PropOutcome::Conflict { .. }
+        ));
+
+        let mut state = TrailState::new(9);
+        state.domains[0].set_raw_u64(0b111110);
+        state.domains[1].set_raw_u64(0b101);
+        state.domains[2].set_raw_u64(0b101);
+        state.domains[3].set_raw_u64(1);
+        let before = state.state_digest();
+        state.push_level();
+        assert_eq!(
+            propagate_to_fixpoint(&mut state, &graph, &mut guard),
+            PropOutcome::Fixpoint
+        );
+        assert_eq!(state.domains[0].raw_u64(), 0b101000); // 4 or 6
+        assert_eq!(state.domains[1].raw_u64(), 0b100); // 3, forced by cage
+        assert_eq!(state.domains[2].raw_u64(), 0b101);
+        state.rollback();
+        assert_eq!(state.state_digest(), before);
+    }
+
+    #[test]
+    fn production_arrow_matches_every_small_literal_projection() {
+        for bulb in 1u64..8 {
+            for s1 in 1u64..8 {
+                for s2 in 1u64..8 {
+                    let mut state = TrailState::new(3);
+                    for (i, mask) in [bulb, s1, s2].into_iter().enumerate() {
+                        state.domains[i].set_raw_u64(mask);
+                    }
+                    let mut support = [0u64; 3];
+                    let mut any = false;
+                    for value in state.domains[0].iter() {
+                        for x in state.domains[1].iter() {
+                            for y in state.domains[2].iter() {
+                                if value == x + y {
+                                    any = true;
+                                    for (i, v) in [value, x, y].into_iter().enumerate() {
+                                        support[i] |= 1u64 << (v - 1);
+                                    }
+                                }
+                            }
+                        }
+                    }
+                    let result = propagate_arrow(&mut state, &[0], &[1, 2], false, 3);
+                    assert_eq!(result.is_ok(), any, "masks {bulb}/{s1}/{s2}");
+                    if any {
+                        for (i, mask) in support.into_iter().enumerate() {
+                            assert_eq!(state.domains[i].raw_u64(), mask);
+                        }
+                    }
+                }
+            }
+        }
+    }
+}
