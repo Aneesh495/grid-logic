@@ -14,7 +14,8 @@ use gl_generator::{
 };
 use gl_ocr::{recognize_grid, render_grid_image, LumaImage};
 use gl_server::presets::integrated_diagonal_killer_demo_spec;
-use gl_solver::{cross_validate_backends, SolverEngine, SolverStrategy};
+use gl_solver::{EngineResponse, SolverEngine, SolverStrategy};
+use gl_solver::portfolio::{compare_backend_responses, cross_validate_backends_with};
 use gl_tutor::{HumanTutor, TutorBoard};
 use gl_verifier::{
     evaluate_holdout_case, CertificateVerifier, HoldoutExpectedStatus, TinyOracleSolver,
@@ -333,6 +334,32 @@ fn run_small_exhaustive_and_invalid_gate(out_dir: &Path) -> Result<(usize, usize
     Ok((passed + failed, passed, failed))
 }
 
+// A decisive outcome must carry evidence of that exact outcome, not simply
+// an empty list for which all() returns true. The verifier checks every
+// provided witness; the independent bounded oracle is accounted separately.
+fn response_evidence_valid(spec: &PuzzleSpec, response: &EngineResponse) -> bool {
+    use gl_core::TypedCertificate as Cert;
+    let required = match response.status {
+        SolveStatus::Unique => response.certificates.iter().any(|c| matches!(c, Cert::Uniqueness(_))),
+        SolveStatus::Multiple => response.certificates.iter().any(|c| matches!(c, Cert::Count(n) if n.count >= 2)),
+        SolveStatus::Unsat => response.certificates.iter().any(|c| matches!(c, Cert::Unsat(_))),
+        SolveStatus::BudgetExceeded | SolveStatus::Cancelled => response.certificates.iter().any(|c| matches!(c, Cert::Unresolved(_))),
+        SolveStatus::InvalidSpec => false,
+    };
+    if !required {
+        eprintln!("cross-check missing outcome evidence: {} {:?} {:?}", spec.content_hash(), response.stats.backend, response.status);
+        return false;
+    }
+    for cert in &response.certificates {
+        let verdict = CertificateVerifier::verify(spec, cert, 0);
+        if !verdict.accepted {
+            eprintln!("cross-check certificate rejected: {} {:?} {:?}: {}", spec.content_hash(), response.stats.backend, response.status, verdict.reason);
+            return false;
+        }
+    }
+    true
+}
+
 fn run_crosscheck_gate(
     out_dir: &Path,
     seed: u64,
@@ -345,9 +372,10 @@ fn run_crosscheck_gate(
         .min(count.max(1));
 
     let indices: Vec<usize> = (0..count).collect();
-    let chunk_size = count.div_ceil(workers);
+    let chunk_size = count.div_ceil(workers).max(1);
 
-    let mut partial_results: Vec<(String, bool, bool)> = Vec::with_capacity(count);
+    // category, noncontradiction, independent agreement, deep sample, oracle result
+    let mut partial_results: Vec<(String, bool, bool, bool, Option<bool>)> = Vec::with_capacity(count);
     std::thread::scope(|s| {
         let mut handles = Vec::new();
         for chunk in indices.chunks(chunk_size) {
@@ -362,32 +390,38 @@ fn run_crosscheck_gate(
                         max_solutions: 2,
                         memory_cap_bytes: Some(64 * 1024 * 1024),
                     };
-                    // Cross-check CP vs DLX/SAT/Oracle on every board
-                    let agree = if idx % 10 == 0 {
-                        // Deep full multi-backend + tiny oracle cross-check on 10% of boards
-                        let b = cross_validate_backends(&spec, 2, budget);
-                        let mut ok = b.agreed;
+                    // Generator categories repeat every 16 indices. Select complete
+                    // blocks, not every tenth index (which aliases only even phases).
+                    let deep = (idx / 16) % 10 == 0;
+                    let mut oracle_conclusive = None;
+                    let (ok, independent) = if deep {
+                        let mut evidence_valid = true;
+                        let b = cross_validate_backends_with(&spec, 2, budget, |r| {
+                            evidence_valid &= response_evidence_valid(&spec, r);
+                        });
+                        let mut ok = b.agreed && evidence_valid;
                         if spec.dims.size <= 6 {
+                            oracle_conclusive = Some(false);
                             if let Ok(o) = TinyOracleSolver::solve(&spec, 2, &[], 50_000) {
-                                let exp_status = match o.solutions.len() {
+                                let decisive = o.exhaustive || o.solutions.len() >= 2;
+                                oracle_conclusive = Some(decisive);
+                                let expected = match o.solutions.len() {
                                     0 => SolveStatus::Unsat,
                                     1 => SolveStatus::Unique,
                                     _ => SolveStatus::Multiple,
                                 };
-                                if (o.exhaustive || o.solutions.len() >= 2) && b.status != exp_status {
+                                if decisive && matches!(b.status, SolveStatus::Unique | SolveStatus::Multiple | SolveStatus::Unsat) && b.status != expected {
                                     ok = false;
                                 }
                             }
                         }
-                        (ok, b.status == SolveStatus::BudgetExceeded)
+                        if !ok {
+                            eprintln!("cross-check deep disagreement: index {idx}, {cat}, {:?}", b.details);
+                        }
+                        (ok, ok && b.independently_agreed())
                     } else {
-                        // Fast cross-check CP vs DLX (or SAT for arithmetic variants)
                         let cp = SolverEngine::count_with_certificates(
-                            &spec,
-                            2,
-                            SolverStrategy::CpTrail,
-                            budget,
-                            CancellationToken::new(),
+                            &spec, 2, SolverStrategy::CpTrail, budget, CancellationToken::new(),
                         );
                         let alt_strat = if !spec.variants.killer
                             && !spec.variants.thermometer
@@ -398,20 +432,15 @@ fn run_crosscheck_gate(
                             SolverStrategy::Sat
                         };
                         let alt = SolverEngine::count_with_certificates(
-                            &spec,
-                            2,
-                            alt_strat,
-                            budget,
-                            CancellationToken::new(),
+                            &spec, 2, alt_strat, budget, CancellationToken::new(),
                         );
-                        let ok = cp.status == alt.status
-                            && cp
-                                .certificates
-                                .iter()
-                                .all(|c| CertificateVerifier::verify(&spec, c, 0).accepted);
-                        (ok, cp.status == SolveStatus::BudgetExceeded)
+                        let responses = [cp, alt];
+                        let b = compare_backend_responses(&responses);
+                        let ok = b.agreed && responses.iter().all(|r| response_evidence_valid(&spec, r));
+                        if !ok { eprintln!("cross-check fast disagreement: index {idx}, {cat}, {:?}", b.details); }
+                        (ok, ok && b.independently_agreed())
                     };
-                    local.push((cat, agree.0, agree.1));
+                    local.push((cat, ok, independent, deep, oracle_conclusive));
                 }
                 local
             }));
@@ -428,18 +457,30 @@ fn run_crosscheck_gate(
     let mut disagreed = 0usize;
     let mut unresolved = 0usize;
     let mut by_category: BTreeMap<String, usize> = BTreeMap::new();
-    for (cat, ok, is_unres) in partial_results {
-        *by_category.entry(cat).or_insert(0) += 1;
+    let mut deep_by_category = BTreeMap::new();
+    let mut independent_agreement = 0usize;
+    let mut oracle_attempted = 0usize;
+    let mut oracle_conclusive = 0usize;
+    let mut oracle_inconclusive = 0usize;
+    for (cat, ok, independent, deep, oracle) in partial_results {
+        *by_category.entry(cat.clone()).or_insert(0) += 1;
+        if deep { *deep_by_category.entry(cat).or_insert(0) += 1; }
+        if independent { independent_agreement += 1; }
+        if let Some(conclusive) = oracle {
+            oracle_attempted += 1;
+            if conclusive { oracle_conclusive += 1; } else { oracle_inconclusive += 1; }
+        }
         if ok {
             agreed += 1;
         } else {
             disagreed += 1;
         }
-        if is_unres {
+        if ok && !independent {
             unresolved += 1;
         }
     }
 
+    let board_disagreements = disagreed;
     // Very large input (25x25, 36x36) + cancellation checks
     let mut large_checks = Vec::new();
     let mut s25 = PuzzleSpec::new_classic(GridDims::rectangular(5, 5));
@@ -495,6 +536,13 @@ fn run_crosscheck_gate(
         unresolved_or_cancelled: unresolved + usize::from(r36_cancel.status == SolveStatus::Cancelled),
         elapsed_ms: t0.elapsed().as_millis() as u64,
         by_category,
+        deep_by_category,
+        independent_agreement,
+        inconclusive_boards: unresolved,
+        board_disagreements,
+        oracle_attempted,
+        oracle_conclusive,
+        oracle_inconclusive,
         large_and_cancellation_checks: large_checks,
     };
     write_atomic_json(&out_dir.join("crosscheck_summary.json"), &summary)

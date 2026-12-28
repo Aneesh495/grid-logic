@@ -336,3 +336,33 @@ fn portfolio_cross_validation_and_rup_verification() {
         other => panic!("expected verified RUP UNSAT, got {:?}", other),
     }
 }
+
+#[test]
+fn independent_agreement_requires_distinct_actual_decisive_backends() {
+    use gl_solver::portfolio::compare_backend_responses;
+    let spec = PuzzleSpec::new_classic(GridDims::rectangular(2, 2));
+    let mut zero = SolverBudget::default();
+    zero.max_nodes = Some(0);
+    zero.max_conflicts = Some(0);
+    zero.max_time_ms = Some(0);
+    let bounded = cross_validate_backends(&spec, 2, zero);
+    assert!(!bounded.independently_agreed(), "no budget cannot establish independence");
+
+    let cp = SolverEngine::count_with_certificates(&spec, 2, SolverStrategy::CpTrail,
+        SolverBudget::default(), CancellationToken::new());
+    let sat = SolverEngine::count_with_certificates(&spec, 2, SolverStrategy::Sat,
+        SolverBudget::default(), CancellationToken::new());
+    assert_eq!(cp.status, SolveStatus::Multiple);
+    assert_eq!(sat.status, SolveStatus::Multiple);
+    assert!(!compare_backend_responses(&[]).independently_agreed());
+    assert!(!compare_backend_responses(&[cp.clone()]).independently_agreed());
+    assert!(!compare_backend_responses(&[cp.clone(), cp.clone()]).independently_agreed());
+    assert!(compare_backend_responses(&[cp.clone(), sat.clone()]).independently_agreed());
+
+    let mut bounded_sat = sat;
+    bounded_sat.status = SolveStatus::BudgetExceeded;
+    bounded_sat.certificates.clear();
+    let report = compare_backend_responses(&[cp, bounded_sat]);
+    assert!(report.agreed);
+    assert!(!report.independently_agreed());
+}

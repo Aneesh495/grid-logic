@@ -94,6 +94,25 @@ fn acceptance_pilot_and_five_semantic_negative_controls_pass() {
     assert!(inconsistent.errors.iter().any(|err| err.contains("cross-check")));
     rewrite_crosscheck_summary(&dir, &summary);
 
+    let mut altered = summary.clone();
+    *altered.deep_by_category.get_mut("arrow_4x4").unwrap() -= 1;
+    rewrite_crosscheck_summary(&dir, &altered);
+    let missing_phase = verifier::verify_evidence_bundle(&dir, false).unwrap();
+    assert!(!missing_phase.accepted);
+    assert!(missing_phase.errors.iter().any(|e| e.contains("deep-sampling")));
+    rewrite_crosscheck_summary(&dir, &summary);
+
+    let mut altered = summary.clone();
+    altered.independent_agreement += 1;
+    rewrite_crosscheck_summary(&dir, &altered);
+    let inflated = verifier::verify_evidence_bundle(&dir, false).unwrap();
+    assert!(!inflated.accepted);
+    assert!(inflated.errors.iter().any(|e| e.contains("independent")));
+    rewrite_crosscheck_summary(&dir, &summary);
+
+    eprintln!("cross-check evidence: {} independent, {} inconclusive, {} deep oracle decisive / {} attempted",
+        cross_conclusive, cross_inconclusive, conclusive, 882);
+
     // The full pilot denominator must correspond to actual independently checked
     // records rather than a sample. A missing record cannot receive acceptance.
     let corpus: gl_generator::corpus::CorpusManifest =
