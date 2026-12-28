@@ -30,6 +30,12 @@ pub fn format_acceptance_markdown(
         verification.holdouts_replayed,
         verification.corpus_records_replayed
     );
+    let _ = writeln!(out,
+        "- Corpus uniqueness certificates: `{}` accepted (`{}` independent oracle replays, `{}` structural-only checks)",
+        verification.corpus_certificates_verified,
+        verification.corpus_oracle_replayed,
+        verification.corpus_structural_only
+    );
     let _ = writeln!(out);
     let _ = writeln!(out, "### Gate Rollup");
     let _ = writeln!(out);
@@ -123,11 +129,15 @@ mod tests {
             files_checked: 1,
             holdouts_replayed: 12,
             corpus_records_replayed: 50,
+            corpus_certificates_verified: 50,
+            corpus_oracle_replayed: 35,
+            corpus_structural_only: 15,
             negative_controls: Vec::new(),
             errors: Vec::new(),
         };
         let md = format_acceptance_markdown(&manifest, &ver, None);
         assert!(md.contains("ACCEPTED"));
+        assert!(md.contains("`35` independent oracle replays, `15` structural-only checks"));
         assert!(md.contains("variant_semantics_and_validation"));
         let csv = format_acceptance_csv(&manifest);
         assert!(csv.contains("gate_id,attempted"));
