@@ -213,7 +213,23 @@ fn run_small_exhaustive_and_invalid_gate(out_dir: &Path) -> Result<(usize, usize
         cells: vec![0, 1, 2, 3],
     });
 
+    let mut arrow4 = classic4.clone();
+    arrow4.variants.arrow = true;
+    arrow4.arrows.push(gl_core::ArrowConstraint {
+        id: "A1".into(),
+        bulb_cells: vec![1],
+        shaft_cells: vec![0, 4],
+        base_size_pill: false,
+    });
+    let mut knight4 = classic4.clone();
+    knight4.variants.anti_knight = true;
+    let mut mixed4 = arrow4.clone();
+    mixed4.variants.anti_knight = true;
+
     let cases = [
+        ("exhaustive_arrow_4x4", arrow4),
+        ("exhaustive_anti_knight_4x4", knight4),
+        ("exhaustive_arrow_anti_knight_4x4", mixed4),
         ("exhaustive_classic_4x4", classic4),
         ("exhaustive_diagonal_4x4", diag4),
         ("exhaustive_jigsaw_4x4", jig4),
@@ -237,23 +253,17 @@ fn run_small_exhaustive_and_invalid_gate(out_dir: &Path) -> Result<(usize, usize
             SolverBudget::default(),
             CancellationToken::new(),
         );
-        let cp_count = cp
-            .certificates
-            .iter()
-            .find_map(|c| match c {
-                gl_core::TypedCertificate::Count(cc) => Some(cc.count),
+        let count = |certs: &[gl_core::TypedCertificate]| {
+            certs.iter().find_map(|c| match c {
+                gl_core::TypedCertificate::Count(cc) if cc.exhaustive => Some(cc.count),
                 _ => None,
             })
-            .unwrap_or(0);
-        let sat_count = sat
-            .certificates
-            .iter()
-            .find_map(|c| match c {
-                gl_core::TypedCertificate::Count(cc) => Some(cc.count),
-                _ => None,
-            })
-            .unwrap_or(0);
-        let ok = oracle.exhaustive && oracle.solutions.len() == cp_count && cp_count == sat_count;
+        };
+        let cp_count = count(&cp.certificates);
+        let sat_count = count(&sat.certificates);
+        let ok = oracle.exhaustive
+            && cp_count == Some(oracle.solutions.len())
+            && cp_count == sat_count;
         if ok {
             passed += 1;
         } else {
