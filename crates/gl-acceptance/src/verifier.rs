@@ -10,6 +10,7 @@ use gl_core::{
 use gl_generator::corpus::CorpusManifest;
 use gl_verifier::{CertificateVerifier, DirectChecker};
 use serde::{Deserialize, Serialize};
+use std::collections::BTreeMap;
 use std::fs;
 use std::io::{BufRead, BufReader};
 use std::path::Path;
@@ -132,7 +133,7 @@ pub fn verify_evidence_bundle(
         }
     }
 
-    // 5. Independently verify corpus manifest and replay sampled + high-size JSONL records
+    // 5. Independently verify the entire corpus denominator and every solution witness
     let corpus_manifest: CorpusManifest =
         read_verified_json(&bundle_dir.join("corpus/manifest.json")).map_err(|e| e.to_string())?;
     if corpus_manifest.total_verified != corpus_manifest.total_requested {
@@ -146,6 +147,11 @@ pub fn verify_evidence_bundle(
         .map_err(|e| format!("failed to open corpus.jsonl: {e}"))?;
     let reader = BufReader::new(corpus_file);
     let mut corpus_records_replayed = 0usize;
+    let mut observed_slices = BTreeMap::<String, usize>::new();
+    let (dataset_hash, _) = sha256_file(&bundle_dir.join("corpus/corpus.jsonl"))?;
+    if dataset_hash != corpus_manifest.dataset_sha256 {
+        errors.push("corpus dataset digest does not match its manifest".into());
+    }
 
     #[derive(Deserialize)]
     struct CorpusRow {
@@ -159,20 +165,36 @@ pub fn verify_evidence_bundle(
         let line = line_res.map_err(|e| e.to_string())?;
         let row: CorpusRow = serde_json::from_str(&line)
             .map_err(|e| format!("corpus.jsonl parse error at line {line_no}: {e}"))?;
-        // Replay all 25x25/36x36/diagonal_killer plus deterministic 1-in-10 sample across entire corpus
-        let must_check = row.index % 10 == 0
-            || row.spec.dims.size >= 16
-            || row.slice == "diagonal_killer_9x9";
-        if must_check {
-            corpus_records_replayed += 1;
-            let direct = DirectChecker::check_solution(&row.spec, &row.solution);
-            if !direct.valid {
-                errors.push(format!(
-                    "corpus entry #{} ({}) solution failed direct checker",
-                    row.index, row.slice
-                ));
-            }
+        if row.index != line_no {
+            errors.push(format!("corpus index {} is not expected index {line_no}", row.index));
         }
+        *observed_slices.entry(row.slice.clone()).or_insert(0) += 1;
+        corpus_records_replayed += 1;
+        let direct = DirectChecker::check_solution(&row.spec, &row.solution);
+        if !direct.valid {
+            errors.push(format!(
+                "corpus entry #{} ({}) solution failed direct checker",
+                row.index, row.slice
+            ));
+        }
+    }
+    if corpus_records_replayed != corpus_manifest.total_verified {
+        errors.push(format!(
+            "corpus record count {} differs from verified denominator {}",
+            corpus_records_replayed, corpus_manifest.total_verified
+        ));
+    }
+    if observed_slices != corpus_manifest.by_slice {
+        errors.push("corpus slice counts differ from manifest".into());
+    }
+    let corpus_gates: Vec<_> = manifest.gates.iter()
+        .filter(|gate| gate.gate_id == "seeded_verified_corpus")
+        .collect();
+    if corpus_gates.len() != 1 || corpus_gates[0].attempted != corpus_manifest.total_requested
+        || corpus_gates[0].completed != corpus_records_replayed
+        || corpus_gates[0].passed != corpus_records_replayed
+    {
+        errors.push("corpus denominator differs from acceptance rollup".into());
     }
 
     // 5b. Verify adversarial boundary & certificate report completeness
