@@ -76,7 +76,13 @@ jobs:
           assert sum(c["structural_only"] for c in coverage.values()) == verified["corpus_structural_only"]
           assert all(c["oracle_replayed"] + c["structural_only"] == verified["corpus_diversity"]["by_slice"][name]["records"]
                      for name, c in coverage.items())
-          assert verified["corpus_oracle_replayed"] >= 5263, coverage
+          # Preserve the exact independently verified prior milestone,
+          # including the large profiles and each unresolved variant slice.
+          assert verified["corpus_oracle_replayed"] >= 5273, coverage
+          assert coverage["anti_knight_9x9"]["oracle_replayed"] >= 317, coverage
+          assert coverage["diagonal_9x9"]["oracle_replayed"] >= 541, coverage
+          assert all(c["structural_only"] == 0 for name, c in coverage.items()
+                     if name not in ("anti_knight_9x9", "diagonal_9x9")), coverage
           print("ORACLE COVERAGE:", json.dumps(coverage, sort_keys=True))
           assert len(verified["negative_controls"]) == 5
           assert all(item["rejected_as_expected"] for item in verified["negative_controls"])

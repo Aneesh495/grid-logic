@@ -20,13 +20,14 @@ pub struct TinyOracleSolver;
 // state or rule graph with the production solver.
 struct OracleIndex {
     peers: Vec<Vec<usize>>,
+    houses: Vec<Vec<usize>>,
     thermometers: Vec<Vec<usize>>,
     cages: Vec<Vec<usize>>,
     arrows: Vec<Vec<usize>>,
 }
 
 impl OracleIndex {
-    fn new(spec: &PuzzleSpec, peers: Vec<Vec<usize>>) -> Self {
+    fn new(spec: &PuzzleSpec, peers: Vec<Vec<usize>>, houses: Vec<Vec<usize>>) -> Self {
         let n = spec.dims.size * spec.dims.size;
         let mut thermometers = vec![Vec::new(); n];
         let mut cages = vec![Vec::new(); n];
@@ -42,7 +43,7 @@ impl OracleIndex {
                 arrows[cell].push(i);
             }
         }
-        Self { peers, thermometers, cages, arrows }
+        Self { peers, houses, thermometers, cages, arrows }
     }
 }
 
@@ -62,7 +63,8 @@ impl TinyOracleSolver {
         let size = spec.dims.size;
         let cell_count = size * size;
         let mut grid = spec.givens.clone();
-        let index = OracleIndex::new(spec, Self::build_peer_table(spec));
+        let (peers, houses) = Self::build_peer_table(spec);
+        let index = OracleIndex::new(spec, peers, houses);
 
         // Verify initial givens do not conflict
         for idx in 0..cell_count {
@@ -100,7 +102,7 @@ impl TinyOracleSolver {
         })
     }
 
-    fn build_peer_table(spec: &PuzzleSpec) -> Vec<Vec<usize>> {
+    fn build_peer_table(spec: &PuzzleSpec) -> (Vec<Vec<usize>>, Vec<Vec<usize>>) {
         let size = spec.dims.size;
         let cell_count = size * size;
         let mut peers = vec![Vec::new(); cell_count];
@@ -146,7 +148,23 @@ impl TinyOracleSolver {
                 }
             }
         }
-        peers
+        // Only size-N all-different units require every symbol to occur.
+        // Pairwise knight exclusions remain peers, never mandatory houses.
+        let mut houses = Vec::with_capacity(3 * size + 2);
+        let mut by_region = vec![Vec::with_capacity(size); size];
+        for (cell, &region) in regions.iter().enumerate() {
+            by_region[region].push(cell);
+        }
+        for (i, region) in by_region.into_iter().enumerate() {
+            houses.push((0..size).map(|j| i * size + j).collect());
+            houses.push((0..size).map(|j| j * size + i).collect());
+            houses.push(region);
+        }
+        if spec.variants.diagonal {
+            houses.push((0..size).map(|j| j * size + j).collect());
+            houses.push((0..size).map(|j| j * size + size - 1 - j).collect());
+        }
+        (peers, houses)
     }
 
     fn is_consistent_cell(
@@ -336,6 +354,10 @@ impl TinyOracleSolver {
         let size = spec.dims.size;
         let mut best_cell: Option<usize> = None;
         let mut best_cands: Vec<u16> = Vec::new();
+        // A completed MRV scan provides exact local supports for all unfilled
+        // cells (including arithmetic filters). Avoid this work for wide
+        // alphabets and do not use incomplete masks after an early naked single.
+        let mut candidates = if size <= 64 { vec![0u64; grid.len()] } else { Vec::new() };
 
         for idx in 0..grid.len() {
             if grid[idx] == 0 {
@@ -352,6 +374,7 @@ impl TinyOracleSolver {
                         let v = (mask.trailing_zeros() + 1) as u16;
                         mask &= mask - 1;
                         if Self::arithmetic_consistent(spec, index, grid, idx, v) {
+                            candidates[idx] |= 1u64 << (v - 1);
                             cands.push(v);
                         }
                     }
@@ -374,6 +397,44 @@ impl TinyOracleSolver {
                         break;
                     }
                 }
+            }
+        }
+
+        if size <= 64 && best_cands.len() > 1 {
+            let full = if size == 64 { u64::MAX } else { (1u64 << size) - 1 };
+            let mut forced = None;
+            for house in &index.houses {
+                let mut present = 0u64;
+                let mut seen = 0u64;
+                let mut multiple = 0u64;
+                for &cell in house {
+                    let value = grid[cell];
+                    if value != 0 {
+                        present |= 1u64 << (value - 1);
+                    } else {
+                        let mask = candidates[cell];
+                        multiple |= seen & mask;
+                        seen |= mask;
+                    }
+                }
+                let required = full & !present;
+                if required & !seen != 0 {
+                    // Every size-N unit contains every symbol. No locally
+                    // consistent placement for a missing symbol is impossible.
+                    return;
+                }
+                let unique = required & seen & !multiple;
+                if unique != 0 && forced.is_none() {
+                    let bit = 1u64 << unique.trailing_zeros();
+                    if let Some(&cell) = house.iter().find(|&&c| candidates[c] & bit != 0) {
+                        forced = Some((cell, (bit.trailing_zeros() + 1) as u16));
+                    }
+                }
+            }
+            if let Some((cell, value)) = forced {
+                best_cell = Some(cell);
+                best_cands.clear();
+                best_cands.push(value);
             }
         }
 
