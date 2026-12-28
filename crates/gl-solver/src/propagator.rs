@@ -262,6 +262,9 @@ fn propagate_killer(
     if !distinct && cells.len() <= 64 && target <= 127 {
         return crate::killer_dp_exact::propagate_nondistinct_sum_dp(state, cells, target as usize, size);
     }
+    if !distinct && size <= 25 && cells.len() <= 64 && target <= 1024 {
+        return crate::killer_dp_exact::propagate_wide_sum(state, cells, target as usize, size);
+    }
 
     // Exact backtracking feasibility union for small/medium cages (standard profile)
     if cells.len() <= 8 && size <= 25 {
@@ -418,6 +421,13 @@ fn propagate_arrow(
         && shaft_cells.len().checked_mul(size).is_some_and(|max| max <= 127)
     {
         return crate::killer_dp_exact::propagate_arrow_dp_exact(
+            state, bulb_cells, shaft_cells, base_size_pill, size,
+        );
+    }
+    if (1..=2).contains(&bulb_cells.len()) && !shaft_cells.is_empty()
+        && size <= 25 && shaft_cells.len() <= 64
+    {
+        return crate::killer_dp_exact::propagate_wide_arrow(
             state, bulb_cells, shaft_cells, base_size_pill, size,
         );
     }
@@ -700,4 +710,80 @@ mod exact_arrow_integration {
             }
         }
     }
+    #[test]
+    fn wide_two_cell_arrow_retains_only_reachable_bulb_digits() {
+        let mut state = TrailState::new(16);
+        let shaft: Vec<usize> = (20..29).collect();
+        state.domains[0].set_raw_u64(1 << 7); // 8 * 16
+        state.domains[1].set_raw_u64(3); // +1 or +2
+        for &c in &shaft {
+            state.domains[c].set_raw_u64((1 << 12) | (1 << 14)); // 13 or 15
+        }
+        let before = state.state_digest();
+        state.push_level();
+        assert_eq!(propagate_arrow(&mut state, &[0, 1], &shaft, true, 16), Ok(true));
+        assert_eq!(state.domains[1].raw_u64(), 1); // 129 reachable, 130 impossible
+        assert!(shaft.iter().all(|&c| state.domains[c].raw_u64() == (1 << 12) | (1 << 14)));
+        state.rollback();
+        assert_eq!(state.state_digest(), before);
+        state.domains[1].set_raw_u64(2);
+        assert!(propagate_arrow(&mut state, &[0, 1], &shaft, true, 16).is_err());
+    }
+
+    #[test]
+    fn wide_repeated_cage_detects_parity_without_enumeration() {
+        let mut state = TrailState::new(16);
+        let cells: Vec<usize> = (20..29).collect();
+        for &c in &cells {
+            state.domains[c].set_raw_u64((1 << 12) | (1 << 14));
+        }
+        assert!(propagate_killer(&mut state, &cells, 130, false, 16).is_err());
+        assert_eq!(propagate_killer(&mut state, &cells, 129, false, 16), Ok(false));
+    }
+
+    #[test]
+    fn wide_arrow_matches_literal_pairs_across_word_boundary() {
+        let shaft: Vec<usize> = (20..29).collect();
+        for a in 1u64..8 {
+            for b in 1u64..8 {
+                for c in 1u64..8 {
+                    let mut state = TrailState::new(16);
+                    state.domains[0].set_raw_u64((1 << 6) | (1 << 7));
+                    state.domains[1].set_raw_u64(0xffff);
+                    for &cell in &shaft {
+                        state.domains[cell].set_raw_u64(1 << 13); // fixed 14
+                    }
+                    for (i, mask) in [a, b, c].into_iter().enumerate() {
+                        state.domains[shaft[i]].set_raw_u64(mask << 12);
+                    }
+                    let mut support = [0u64; 5];
+                    let mut any = false;
+                    for h in state.domains[0].iter() {
+                        for l in state.domains[1].iter() {
+                            for x in state.domains[shaft[0]].iter() {
+                                for y in state.domains[shaft[1]].iter() {
+                                    for z in state.domains[shaft[2]].iter() {
+                                        if h * 16 + l == 84 + x + y + z {
+                                            any = true;
+                                            for (i, v) in [h, l, x, y, z].into_iter().enumerate() {
+                                                support[i] |= 1u64 << (v - 1);
+                                            }
+                                        }
+                                    }
+                                }
+                            }
+                        }
+                    }
+                    let result = propagate_arrow(&mut state, &[0, 1], &shaft, true, 16);
+                    assert_eq!(result.is_ok(), any);
+                    if any {
+                        for (cell, mask) in [0, 1, shaft[0], shaft[1], shaft[2]].into_iter().zip(support) {
+                            assert_eq!(state.domains[cell].raw_u64(), mask);
+                        }
+                    }
+                }
+            }
+        }
+    }
+
 }
