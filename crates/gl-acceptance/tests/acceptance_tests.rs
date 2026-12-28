@@ -61,6 +61,26 @@ fn acceptance_pilot_and_five_semantic_negative_controls_pass() {
     assert_eq!(summary.by_category.len(), 9);
     assert_eq!(summary.large_and_cancellation_checks.len(), 2);
 
+    // Every generator phase must occur in the independent deep sample.
+    let sampling: serde_json::Value =
+        gl_core::read_verified_json(&dir.join("crosscheck_summary.json")).unwrap();
+    for name in ["classic_4x4", "classic_6x6", "classic_9x9", "diagonal_6x6",
+        "anti_knight_6x6", "jigsaw_4x4", "killer_thermo_4x4"] {
+        assert_eq!(sampling["deep_by_category"][name], 126, "deep sample {name}");
+    }
+    for name in ["unsat_4x4", "arrow_4x4"] {
+        assert_eq!(sampling["deep_by_category"][name], 63, "deep sample {name}");
+    }
+    assert_eq!(sampling["oracle_attempted"], 882);
+    let conclusive = sampling["oracle_conclusive"].as_u64().unwrap();
+    let inconclusive = sampling["oracle_inconclusive"].as_u64().unwrap();
+    assert_eq!(conclusive + inconclusive, 882);
+    assert!(conclusive > 0);
+    let cross_conclusive = sampling["independent_agreement"].as_u64().unwrap();
+    let cross_inconclusive = sampling["inconclusive_boards"].as_u64().unwrap();
+    assert_eq!(cross_conclusive + cross_inconclusive, 10_000);
+    assert!(cross_conclusive > 0);
+
     // Rehash altered cross-check evidence. A declared successful gate must
     // not stand in for a missing completed board.
     let mut altered = summary.clone();
