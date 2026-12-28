@@ -18,7 +18,7 @@ concurrency:
 
 jobs:
   full-corpus:
-    name: Generate and replay all 5,015 puzzle certificates
+    name: Generate and replay the distinct 5,415-row corpus
     runs-on: ubuntu-latest
     timeout-minutes: 45
     env:
@@ -61,11 +61,16 @@ jobs:
           verified = json.loads((root / "verify.json").read_text())
           gates = {gate["gate_id"]: gate for gate in run["gates"]}
           corpus = gates["seeded_verified_corpus"]
-          assert (corpus["attempted"], corpus["completed"], corpus["passed"], corpus["failed"]) == (5015, 5015, 5015, 0), corpus
+          assert (corpus["attempted"], corpus["completed"], corpus["passed"], corpus["failed"]) == (5415, 5415, 5415, 0), corpus
           assert all(gate["status"] == "passed" for gate in run["gates"]), run["gates"]
           assert verified["accepted"], verified["errors"]
-          assert verified["corpus_records_replayed"] == verified["corpus_certificates_verified"] == 5015
-          assert verified["corpus_oracle_replayed"] + verified["corpus_structural_only"] == 5015
+          assert verified["corpus_records_replayed"] == verified["corpus_certificates_verified"] == 5415
+          assert verified["corpus_oracle_replayed"] + verified["corpus_structural_only"] == 5415
+          assert verified["corpus_profile"] == "diverse-full"
+          diversity = verified["corpus_diversity"]["total"]
+          assert diversity["records"] == 5415
+          assert diversity["distinct_d4_symbols"] >= 5000, diversity
+          print("DIVERSITY:", json.dumps(verified["corpus_diversity"], sort_keys=True))
           assert len(verified["negative_controls"]) == 5
           assert all(item["rejected_as_expected"] for item in verified["negative_controls"])
           print(f"FULL CORPUS: {verified['corpus_certificates_verified']} retained certificates; "

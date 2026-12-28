@@ -7,7 +7,7 @@ use gl_core::{
     ProofTrace, PuzzleSpec, SolveStats, SolveStatus, SolverBackend, TraceCheckpoint,
     TypedCertificate, UniquenessCertificate, UnsatisfiabilityCertificate, SCHEMA_VERSION,
 };
-use gl_generator::corpus::{default_5000_corpus_plan, CorpusManifest};
+use gl_generator::corpus::{default_5000_corpus_plan, diverse_full_corpus_plan, CorpusDiversity, CorpusManifest, DiversityAccumulator, DIVERSE_FULL_MINIMUM};
 use gl_generator::DifficultyBand;
 use gl_generator::{curated_holdout_fixtures, FixtureExpectation};
 use gl_verifier::{evaluate_holdout_case, CertificateVerifier, DirectChecker, HoldoutExpectedStatus, HoldoutEvidence};
@@ -39,6 +39,10 @@ pub struct BundleVerificationReport {
     pub corpus_oracle_replayed: usize,
     #[serde(default)]
     pub corpus_structural_only: usize,
+    #[serde(default)]
+    pub corpus_profile: String,
+    #[serde(default)]
+    pub corpus_diversity: CorpusDiversity,
     pub negative_controls: Vec<NegativeControlOutcome>,
     pub errors: Vec<String>,
 }
@@ -264,20 +268,26 @@ pub fn verify_evidence_bundle(
     // than trusting self-consistent declared counts. This does not regenerate
     // puzzles or certify that the first successful retry was selected.
     let full_plan = default_5000_corpus_plan();
+    let diverse_plan = diverse_full_corpus_plan();
     let full_count: usize = full_plan.iter().map(|slice| slice.count).sum();
+    let diverse_count: usize = diverse_plan.iter().map(|slice| slice.count).sum();
     let pilot_count: usize = full_plan.iter().map(|slice| (slice.count / 100).max(1)).sum();
     let mut expected_rows = Vec::new();
-    if corpus_manifest.total_requested == full_count || corpus_manifest.total_requested == pilot_count {
-        for slice in &full_plan {
-            let count = if corpus_manifest.total_requested == full_count {
-                slice.count
-            } else {
-                (slice.count / 100).max(1)
-            };
+    let corpus_profile = match corpus_manifest.total_requested {
+        n if n == diverse_count => "diverse-full",
+        n if n == full_count => "legacy-full",
+        n if n == pilot_count => "pilot",
+        _ => {
+            errors.push(format!("corpus denominator {} matches neither full ({full_count}), diverse full ({diverse_count}), nor pilot ({pilot_count}) profile", corpus_manifest.total_requested));
+            "unknown"
+        }
+    };
+    if corpus_profile != "unknown" {
+        let plan = if corpus_profile == "diverse-full" { &diverse_plan } else { &full_plan };
+        for slice in plan {
+            let count = if corpus_profile == "pilot" { (slice.count / 100).max(1) } else { slice.count };
             expected_rows.extend(std::iter::repeat(slice).take(count));
         }
-    } else {
-        errors.push(format!("corpus denominator {} matches neither full ({full_count}) nor pilot ({pilot_count}) profile", corpus_manifest.total_requested));
     }
     if corpus_manifest.schema_version != SCHEMA_VERSION || corpus_manifest.base_seed != manifest.seed {
         errors.push("corpus schema/base seed differs from the acceptance manifest".into());
@@ -292,6 +302,7 @@ pub fn verify_evidence_bundle(
     let mut corpus_structural_only = 0usize;
     let mut observed_slices = BTreeMap::<String, usize>::new();
     let mut observed_difficulties = BTreeMap::<String, usize>::new();
+    let mut diversity = DiversityAccumulator::default();
     let (dataset_hash, _) = sha256_file(&bundle_dir.join("corpus/corpus.jsonl"))?;
     if dataset_hash != corpus_manifest.dataset_sha256 {
         errors.push("corpus dataset digest does not match its manifest".into());
@@ -392,6 +403,7 @@ pub fn verify_evidence_bundle(
             ));
         } else {
             corpus_certificates_verified += 1;
+            diversity.observe(&row.slice, &row.spec, &cert.cert_hash);
             if verdict.checked_oracle_replay {
                 corpus_oracle_replayed += 1;
             } else {
@@ -413,6 +425,16 @@ pub fn verify_evidence_bundle(
     }
     if observed_difficulties != corpus_manifest.by_difficulty {
         errors.push("corpus difficulty counts differ from manifest".into());
+    }
+    let corpus_diversity = diversity.report();
+    if let Some(declared) = &corpus_manifest.diversity {
+        if declared != &corpus_diversity {
+            errors.push("corpus diversity counts differ from replayed records".into());
+        }
+    }
+    if corpus_profile == "diverse-full" && (corpus_manifest.diversity.is_none()
+        || corpus_diversity.total.distinct_d4_symbols < DIVERSE_FULL_MINIMUM) {
+        errors.push(format!("diverse full corpus requires {DIVERSE_FULL_MINIMUM} distinct D4/symbol classes; observed {}", corpus_diversity.total.distinct_d4_symbols));
     }
     let corpus_gates: Vec<_> = manifest.gates.iter()
         .filter(|gate| gate.gate_id == "seeded_verified_corpus")
@@ -463,6 +485,8 @@ pub fn verify_evidence_bundle(
         corpus_certificates_verified,
         corpus_oracle_replayed,
         corpus_structural_only,
+        corpus_profile: corpus_profile.into(),
+        corpus_diversity,
         negative_controls,
         errors,
     })

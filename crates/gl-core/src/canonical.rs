@@ -191,7 +191,9 @@ pub(crate) fn structural_puzzle_encoding(spec: &PuzzleSpec) -> Vec<u8> {
     serde_json::to_vec(&structure).expect("PuzzleSpec has a serializable structure")
 }
 
-pub(crate) fn structural_puzzle_digest(spec: &PuzzleSpec) -> String {
+/// Literal mathematical identity with normalized labels and no provenance.
+/// Unlike canonical_puzzle_digest this does not identify geometric or symbol relabelings.
+pub fn structural_puzzle_digest(spec: &PuzzleSpec) -> String {
     let mut hasher = Sha256::new();
     hasher.update(structural_puzzle_encoding(spec));
     crate::spec::hex_encode(&hasher.finalize())

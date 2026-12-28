@@ -93,7 +93,7 @@ pub fn run_acceptance(
     let g4_t = Instant::now();
     let corpus_dir = out_dir.join("corpus");
     let plan = if full_corpus {
-        default_5000_corpus_plan()
+        gl_generator::corpus::diverse_full_corpus_plan()
     } else {
         // Fast CI profile scales down while preserving every slice
         default_5000_corpus_plan()
@@ -106,6 +106,7 @@ pub fn run_acceptance(
     };
     let manifest = generate_verified_corpus(seed, &plan, &corpus_dir)?;
     let g4_failed = manifest.total_requested.saturating_sub(manifest.total_verified);
+    let diverse = !full_corpus || manifest.diversity.as_ref().is_some_and(|d| d.total.distinct_d4_symbols >= gl_generator::corpus::DIVERSE_FULL_MINIMUM);
     gates.push(GateRollup {
         gate_id: "seeded_verified_corpus".into(),
         attempted: manifest.total_requested,
@@ -113,7 +114,7 @@ pub fn run_acceptance(
         passed: manifest.total_verified,
         failed: g4_failed,
         elapsed_ms: g4_t.elapsed().as_millis() as u64,
-        status: if g4_failed == 0 { "passed" } else { "failed" }.into(),
+        status: if g4_failed == 0 && diverse { "passed" } else { "failed" }.into(),
     });
 
     // Gate 5: Integrated Diagonal Killer Demo + OCR roundtrip gate

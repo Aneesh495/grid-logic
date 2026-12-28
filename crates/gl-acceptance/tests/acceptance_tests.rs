@@ -182,12 +182,17 @@ fn acceptance_pilot_and_five_semantic_negative_controls_pass() {
         .map(|line| serde_json::from_str(line).unwrap())
         .collect();
     assert_eq!(rows.len(), corpus.total_verified);
+    assert_eq!(report.corpus_profile, "pilot");
+    assert_eq!(report.corpus_diversity, corpus.diversity.clone().unwrap());
+    assert_eq!(report.corpus_diversity.total.records, corpus.total_verified);
+    assert!(report.corpus_diversity.total.distinct_d4_symbols <= report.corpus_diversity.total.distinct_literal);
+    assert_eq!(report.corpus_diversity.by_slice.values().map(|stats| stats.records).sum::<usize>(), corpus.total_verified);
     assert!(rows.iter().all(|row| row["record_version"] == 2
         && row["uniqueness_certificate"]["cert_hash"] == row["uniqueness_cert_hash"]));
 
     // Rehash claims without changing the genuine puzzle proof. The detached
     // verifier must identify the actual workload profile and request provenance.
-    for case in ["wrong_seed", "wrong_retry_seed", "wrong_manifest_seed", "wrong_slice", "wrong_difficulty_rollup",
+    for case in ["wrong_seed", "wrong_retry_seed", "wrong_manifest_seed", "wrong_slice", "wrong_difficulty_rollup", "wrong_diversity_rollup",
         "missing_difficulty_score", "zero_difficulty_score", "excessive_tutor_steps", "short_profile"] {
         let mut altered_rows = rows.clone();
         let mut altered_corpus = corpus.clone();
@@ -213,6 +218,7 @@ fn acceptance_pilot_and_five_semantic_negative_controls_pass() {
             "wrong_difficulty_rollup" => {
                 *altered_corpus.by_difficulty.values_mut().next().unwrap() += 1;
             },
+            "wrong_diversity_rollup" => altered_corpus.diversity.as_mut().unwrap().total.distinct_d4_symbols += 1,
             "missing_difficulty_score" => {
                 altered_rows[0].as_object_mut().unwrap().remove("difficulty_score");
             },
@@ -257,6 +263,7 @@ fn acceptance_pilot_and_five_semantic_negative_controls_pass() {
                     "wrong_manifest_seed" => "schema/base seed",
                     "wrong_slice" => "planned slice",
                     "wrong_difficulty_rollup" => "difficulty counts",
+                    "wrong_diversity_rollup" => "diversity counts",
                     "zero_difficulty_score" | "excessive_tutor_steps" => "difficulty metric bounds",
                     "short_profile" => "neither full",
                     _ => unreachable!(),

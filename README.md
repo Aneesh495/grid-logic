@@ -30,13 +30,13 @@ Start the interactive server and open `http://127.0.0.1:8787`:
 ./target/release/grid-logic serve --bind 127.0.0.1:8787 --static-dir web/dist
 ```
 
-Run full acceptance and independent verification (6 gates, 10,002 cross-checks, 5,015 verified puzzles, and 5 re-hashed negative controls):
+Run full acceptance and independent verification (6 gates, 10,002 cross-checks, 5,415 verified puzzle records and at least 5,000 distinct D4/symbol classes, and 5 re-hashed negative controls):
 ```bash
 make acceptance
 make verify
 ```
 
-The `Full acceptance evidence` Actions workflow runs the full 5,015-row seeded campaign when its gate definition changes, or when explicitly dispatched. Its successful artifact contains the original corpus and retained certificates, the Linux verifier, exact source commit/tree, checksum, and an independently relocated replay report. A green pilot is not a full campaign: the report distinguishes oracle replay from structural-only verification. A workflow definition or a pending/failed run is not acceptance evidence.
+The `Full acceptance evidence` Actions workflow runs the full 5,415-row seeded campaign when its gate definition changes, or when explicitly dispatched. Its successful artifact contains the original corpus and retained certificates, the Linux verifier, exact source commit/tree, checksum, and an independently relocated replay report. The original 5,015-row campaign remains readable as a legacy profile. A census of that retained corpus found 4,968 literal puzzles and 4,677 D4/symbol classes; distinct proof hashes include provenance and are not puzzle uniqueness. The expanded campaign adds 400 independently seeded 9x9 requests and requires at least 5,000 distinct D4/symbol classes. A green pilot is not a full campaign: the report distinguishes oracle replay from structural-only verification. A workflow definition or a pending/failed run is not acceptance evidence.
 
 ## Documentation and Evidence Map
 - Architecture & Specification: [docs/architecture.md](docs/architecture.md), [docs/domain-specification.md](docs/domain-specification.md)
