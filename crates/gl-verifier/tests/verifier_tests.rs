@@ -177,3 +177,68 @@ fn trace_replay_and_holdout_evaluation_check_distinct_statuses() {
     );
     assert!(hold.certificate_accepted && hold.oracle_agreed);
 }
+
+#[test]
+fn capped_tiny_oracle_distinguishes_witnesses_from_exhaustion() {
+    let spec = PuzzleSpec::new_classic(GridDims::rectangular(2, 2));
+    let full = TinyOracleSolver::solve(&spec, 289, &[], 100_000).unwrap();
+    assert_eq!(full.solutions.len(), 288);
+    assert!(full.exhaustive);
+    for limit in [1, 2, 17] {
+        let result = TinyOracleSolver::solve(&spec, limit, &[], 100_000).unwrap();
+        assert_eq!(result.solutions, full.solutions[..limit]);
+        assert!(!result.exhaustive, "capped count must not claim all 288 solutions");
+    }
+    let blocked = TinyOracleSolver::solve(&spec, 1, &full.solutions[..1], 100_000).unwrap();
+    assert_eq!(blocked.solutions, full.solutions[1..2]);
+    assert!(!blocked.exhaustive);
+    let mut fixed = spec.clone();
+    fixed.givens = full.solutions[0].clone();
+    let exact = TinyOracleSolver::solve(&fixed, 1, &[], 100).unwrap();
+    assert_eq!(exact.solutions, full.solutions[..1]);
+    assert!(exact.exhaustive, "no unvisited branches in a fully given board");
+    let no_alternative = TinyOracleSolver::solve(&fixed, 1, &exact.solutions, 100).unwrap();
+    assert!(no_alternative.exhaustive && no_alternative.solutions.is_empty());
+    let stopped = TinyOracleSolver::solve(&spec, 289, &[], 0).unwrap();
+    assert!(!stopped.exhaustive && stopped.solutions.is_empty());
+}
+
+#[test]
+fn forged_exhaustive_count_and_unique_holdout_rejected_on_capped_witnesses() {
+    let spec = PuzzleSpec::new_classic(GridDims::rectangular(2, 2));
+    let oracle = TinyOracleSolver::solve(&spec, 2, &[], 100_000).unwrap();
+    let mut trace = ProofTrace {
+        schema_version: SCHEMA_VERSION.into(),
+        puzzle_hash: spec.content_hash(),
+        backend: SolverBackend::External,
+        blocked_solutions: vec![],
+        checkpoints: vec![TraceCheckpoint {
+            step_id: 1, depth: 0, label: CheckpointLabel::BranchExhausted,
+            cell: None, value: None, detail: "synthetic false count".into(),
+            state_digest: "deadbeef".into(),
+        }],
+        coverage: ProofCoverage {
+            total_checkpoints: 1, branch_points: 0, conflict_points: 0,
+            exhausted_branches: 1, max_depth: 0, truncated: false,
+        },
+        trace_hash: String::new(),
+    };
+    trace.seal();
+    let mut cert = CountCertificate {
+        schema_version: SCHEMA_VERSION.into(), puzzle_hash: spec.content_hash(),
+        backend: SolverBackend::External, limit: 1, count: 1, exhaustive: true,
+        witnesses: vec![oracle.solutions[0].clone()], exhaustion_trace: Some(trace),
+        stats: SolveStats::default(), cert_hash: String::new(),
+    };
+    cert.cert_hash = cert.compute_hash();
+    let verdict = CertificateVerifier::verify_count(&spec, &cert, 100_000);
+    assert!(!verdict.accepted);
+    let existence = ExistenceCertificate::new(
+        spec.content_hash(), SolverBackend::External, oracle.solutions[0].clone(), SolveStats::default(),
+    );
+    let holdout = evaluate_holdout_case(
+        "ambiguous", &spec, HoldoutExpectedStatus::Unique, SolveStatus::Unique,
+        &[TypedCertificate::Existence(existence)], 100_000,
+    );
+    assert!(!holdout.oracle_agreed, "two direct witnesses falsify unique regardless of exhaustion");
+}
