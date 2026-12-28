@@ -242,3 +242,22 @@ fn forged_exhaustive_count_and_unique_holdout_rejected_on_capped_witnesses() {
     );
     assert!(!holdout.oracle_agreed, "two direct witnesses falsify unique regardless of exhaustion");
 }
+
+#[test]
+fn holdout_evidence_distinguishes_exhaustion_structure_and_existence() {
+    let spec = parse_compact_grid(
+        "53..7....6..195....98....6.8...6...34..8.3..17...2...6.6....28....419..5....8..79",
+        GridDims::classic_9x9(),
+    ).unwrap();
+    let solved = SolverEngine::solve_and_prove_uniqueness(
+        &spec, SolverStrategy::Dlx, SolverBudget::default(), CancellationToken::new());
+    assert_eq!(solved.status, SolveStatus::Unique);
+    let check = |certs: &[TypedCertificate], budget| evaluate_holdout_case(
+        "literal_unique", &spec, HoldoutExpectedStatus::Unique, SolveStatus::Unique, certs, budget);
+    assert_eq!(check(&solved.certificates, 200_000).evidence, HoldoutEvidence::OracleExhaustive);
+    assert_eq!(check(&solved.certificates, 0).evidence, HoldoutEvidence::StructuralOnly);
+    let existence = solved.certificates.iter().find(|c| matches!(c, TypedCertificate::Existence(_))).unwrap().clone();
+    let missing = check(&[existence], 200_000);
+    assert_eq!(missing.evidence, HoldoutEvidence::Rejected);
+    assert!(!missing.certificate_accepted);
+}

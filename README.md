@@ -71,3 +71,13 @@ decisive and inconclusive oracle outcomes have separate counts. The aggregate
 verifier reconciles these denominators but does not re-execute all 10,000 boards
 or claim independent proof of every bounded search. Older cross-check summaries
 lack these observed denominators and must be regenerated for current acceptance.
+
+### Curated holdout evidence
+
+Detached replay reconciles the exact named fixture set, order, puzzle definitions,
+expected outcome, recorded checker result and acceptance denominator. Every
+outcome needs its appropriate typed certificate or bounded report. The summary
+separates independent exhaustive replay, directly checked distinct witnesses,
+structural-only uniqueness or UNSAT checks, and bounded reports. A structurally
+valid trace or a bounded search is not an independent proof of exhaustion.
+Older holdout records without this classification must be regenerated.

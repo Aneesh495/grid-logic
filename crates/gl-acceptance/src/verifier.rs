@@ -8,7 +8,8 @@ use gl_core::{
     TypedCertificate, UniquenessCertificate, UnsatisfiabilityCertificate, SCHEMA_VERSION,
 };
 use gl_generator::corpus::CorpusManifest;
-use gl_verifier::{CertificateVerifier, DirectChecker};
+use gl_generator::{curated_holdout_fixtures, FixtureExpectation};
+use gl_verifier::{evaluate_holdout_case, CertificateVerifier, DirectChecker, HoldoutExpectedStatus, HoldoutEvidence};
 use serde::{Deserialize, Serialize};
 use std::collections::BTreeMap;
 use std::fs;
@@ -22,6 +23,14 @@ pub struct BundleVerificationReport {
     pub manifest_run_id: String,
     pub files_checked: usize,
     pub holdouts_replayed: usize,
+    #[serde(default)]
+    pub holdout_oracle_exhaustive: usize,
+    #[serde(default)]
+    pub holdout_distinct_witnesses: usize,
+    #[serde(default)]
+    pub holdout_structural_only: usize,
+    #[serde(default)]
+    pub holdout_bounded_reports: usize,
     pub corpus_records_replayed: usize,
     #[serde(default)]
     pub corpus_certificates_verified: usize,
@@ -158,22 +167,56 @@ pub fn verify_evidence_bundle(
     // 3. Independently replay Holdout certificates and oracle verification
     let holdouts: Vec<HoldoutArtifactItem> =
         read_verified_json(&bundle_dir.join("holdout_results.json")).map_err(|e| e.to_string())?;
+    let fixtures = curated_holdout_fixtures();
     let mut holdouts_replayed = 0usize;
-    for h in &holdouts {
-        holdouts_replayed += 1;
-        if h.certificates.is_empty() {
-            errors.push(format!("holdout '{}' has zero certificates", h.id));
+    let mut holdout_oracle_exhaustive = 0usize;
+    let mut holdout_distinct_witnesses = 0usize;
+    let mut holdout_structural_only = 0usize;
+    let mut holdout_bounded_reports = 0usize;
+    if holdouts.len() != fixtures.len() {
+        errors.push(format!("holdout fixture count {} != expected {}", holdouts.len(), fixtures.len()));
+    }
+    for (h, f) in holdouts.iter().zip(&fixtures) {
+        if h.id != f.id || h.title != f.title || h.attribution != f.attribution
+            || serde_json::to_value(&h.spec).ok() != serde_json::to_value(&f.spec).ok()
+        {
+            errors.push(format!("holdout fixture identity mismatch: expected {}, got {}", f.id, h.id));
             continue;
         }
-        for cert in &h.certificates {
-            let v = CertificateVerifier::verify(&h.spec, cert, 150_000);
-            if !v.accepted {
-                errors.push(format!(
-                    "holdout '{}' certificate rejected by verifier: {}",
-                    h.id, v.reason
-                ));
+        let expected = match f.expectation {
+            FixtureExpectation::Unique => HoldoutExpectedStatus::Unique,
+            FixtureExpectation::Multiple => HoldoutExpectedStatus::Multiple,
+            FixtureExpectation::Unsat => HoldoutExpectedStatus::Unsat,
+            FixtureExpectation::BudgetOrLarge => HoldoutExpectedStatus::UnsupportedOrBudget,
+        };
+        let checked = evaluate_holdout_case(&f.id, &f.spec, expected, h.status, &h.certificates, 150_000);
+        if !checked.certificate_accepted || !checked.oracle_agreed {
+            errors.push(format!("holdout '{}' rejected: {}", h.id, checked.detail));
+            continue;
+        }
+        if checked != h.check_record {
+            errors.push(format!("holdout '{}' recorded replay differs from independent verification", h.id));
+            continue;
+        }
+        match checked.evidence {
+            HoldoutEvidence::OracleExhaustive => holdout_oracle_exhaustive += 1,
+            HoldoutEvidence::DistinctWitnesses => holdout_distinct_witnesses += 1,
+            HoldoutEvidence::StructuralOnly => holdout_structural_only += 1,
+            HoldoutEvidence::BoundedReport => holdout_bounded_reports += 1,
+            _ => {
+                errors.push(format!("holdout '{}' has unclassified evidence", h.id));
+                continue;
             }
         }
+        holdouts_replayed += 1;
+    }
+    let holdout_gates: Vec<_> = manifest.gates.iter()
+        .filter(|gate| gate.gate_id == "holdout_oracle_match").collect();
+    if holdout_gates.len() != 1 || holdout_gates[0].attempted != fixtures.len()
+        || holdout_gates[0].completed != holdouts_replayed
+        || holdout_gates[0].passed != holdouts_replayed
+    {
+        errors.push("holdout fixture denominator differs from acceptance rollup".into());
     }
 
     // 4. Independently replay Integrated Demo deductions and uniqueness certificate
@@ -320,7 +363,7 @@ pub fn verify_evidence_bundle(
     }
 
     // 6. Execute 5 semantic negative controls if requested
-    let negative_controls = if run_negative_controls {
+    let negative_controls = if run_negative_controls && errors.is_empty() {
         execute_semantic_negative_controls(bundle_dir, &demo, &holdouts)?
     } else {
         Vec::new()
@@ -340,6 +383,10 @@ pub fn verify_evidence_bundle(
         manifest_run_id: manifest.run_id,
         files_checked: manifest.files.len(),
         holdouts_replayed,
+        holdout_oracle_exhaustive,
+        holdout_distinct_witnesses,
+        holdout_structural_only,
+        holdout_bounded_reports,
         corpus_records_replayed,
         corpus_certificates_verified,
         corpus_oracle_replayed,
