@@ -394,3 +394,121 @@ mod nondistinct_support_tests {
         }
     }
 }
+
+
+// The wider profile uses bounded reachable-sum rows. The backwards row tracks
+// partial sums that can still reach any admissible final total. Costs are
+// O(cells * cap * alphabet) time and O(cells * cap) bits/bytes, independent of
+// the number of satisfying tuples. The callers bound alphabet, length and cap.
+fn wide_prefix(state: &TrailState, cells: &[usize], cap: usize) -> Vec<Vec<bool>> {
+    let mut prefix = vec![vec![false; cap + 1]; cells.len() + 1];
+    prefix[0][0] = true;
+    for (i, &cell) in cells.iter().enumerate() {
+        for sym in state.domains[cell].iter() {
+            let value = usize::from(sym);
+            if value > cap {
+                continue;
+            }
+            for sum in 0..=cap - value {
+                if prefix[i][sum] {
+                    prefix[i + 1][sum + value] = true;
+                }
+            }
+        }
+    }
+    prefix
+}
+
+fn wide_restrict(
+    state: &mut TrailState,
+    cells: &[usize],
+    prefix: &[Vec<bool>],
+    mut viable: Vec<bool>,
+    size: usize,
+) -> Result<bool, Option<usize>> {
+    let cap = viable.len() - 1;
+    let mut changed = false;
+    for (i, &cell) in cells.iter().enumerate().rev() {
+        let mut previous = vec![false; cap + 1];
+        let mut allowed = CandidateSet::empty(size);
+        for sym in state.domains[cell].iter() {
+            let value = usize::from(sym);
+            if value > cap {
+                continue;
+            }
+            for sum in 0..=cap - value {
+                if viable[sum + value] {
+                    previous[sum] = true;
+                    if prefix[i][sum] {
+                        allowed.insert(sym);
+                    }
+                }
+            }
+        }
+        if allowed.is_empty() {
+            return Err(Some(cell));
+        }
+        changed |= state.restrict_to(cell, &allowed).map_err(|_| Some(cell))?;
+        viable = previous;
+    }
+    Ok(changed)
+}
+
+pub(crate) fn propagate_wide_sum(
+    state: &mut TrailState,
+    cells: &[usize],
+    target: usize,
+    size: usize,
+) -> Result<bool, Option<usize>> {
+    let prefix = wide_prefix(state, cells, target);
+    if !prefix[cells.len()][target] {
+        return Err(cells.first().copied());
+    }
+    let mut viable = vec![false; target + 1];
+    viable[target] = true;
+    wide_restrict(state, cells, &prefix, viable, size)
+}
+
+pub(crate) fn propagate_wide_arrow(
+    state: &mut TrailState,
+    bulbs: &[usize],
+    shafts: &[usize],
+    base_size_pill: bool,
+    size: usize,
+) -> Result<bool, Option<usize>> {
+    let radix = if base_size_pill || size > 9 { size } else { 10 };
+    let bulb_max = if bulbs.len() == 1 { size } else { size * radix + size };
+    let cap = bulb_max.min(shafts.len() * size);
+    let prefix = wide_prefix(state, shafts, cap);
+    let reachable = &prefix[shafts.len()];
+    let mut viable = vec![false; cap + 1];
+    let mut changed = false;
+    let mut first = CandidateSet::empty(size);
+    let mut second = CandidateSet::empty(size);
+    for a in state.domains[bulbs[0]].iter() {
+        if bulbs.len() == 1 {
+            let total = usize::from(a);
+            if total <= cap && reachable[total] {
+                first.insert(a);
+                viable[total] = true;
+            }
+        } else {
+            for b in state.domains[bulbs[1]].iter() {
+                let total = usize::from(a) * radix + usize::from(b);
+                if total <= cap && reachable[total] {
+                    first.insert(a);
+                    second.insert(b);
+                    viable[total] = true;
+                }
+            }
+        }
+    }
+    if first.is_empty() {
+        return Err(Some(bulbs[0]));
+    }
+    changed |= state.restrict_to(bulbs[0], &first).map_err(|_| Some(bulbs[0]))?;
+    if bulbs.len() == 2 {
+        changed |= state.restrict_to(bulbs[1], &second).map_err(|_| Some(bulbs[1]))?;
+    }
+    Ok(changed | wide_restrict(state, shafts, &prefix, viable, size)?)
+}

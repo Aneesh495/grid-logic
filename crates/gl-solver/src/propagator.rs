@@ -262,6 +262,9 @@ fn propagate_killer(
     if !distinct && cells.len() <= 64 && target <= 127 {
         return crate::killer_dp_exact::propagate_nondistinct_sum_dp(state, cells, target as usize, size);
     }
+    if !distinct && size <= 25 && cells.len() <= 64 && target <= 1024 {
+        return crate::killer_dp_exact::propagate_wide_sum(state, cells, target as usize, size);
+    }
 
     // Exact backtracking feasibility union for small/medium cages (standard profile)
     if cells.len() <= 8 && size <= 25 {
@@ -418,6 +421,13 @@ fn propagate_arrow(
         && shaft_cells.len().checked_mul(size).is_some_and(|max| max <= 127)
     {
         return crate::killer_dp_exact::propagate_arrow_dp_exact(
+            state, bulb_cells, shaft_cells, base_size_pill, size,
+        );
+    }
+    if (1..=2).contains(&bulb_cells.len()) && !shaft_cells.is_empty()
+        && size <= 25 && shaft_cells.len() <= 64
+    {
+        return crate::killer_dp_exact::propagate_wide_arrow(
             state, bulb_cells, shaft_cells, base_size_pill, size,
         );
     }
