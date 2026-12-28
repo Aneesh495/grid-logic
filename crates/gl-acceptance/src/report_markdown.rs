@@ -31,6 +31,13 @@ pub fn format_acceptance_markdown(
         verification.corpus_records_replayed
     );
     let _ = writeln!(out,
+        "- Holdout evidence: `{}` independent exhaustive replays, `{}` distinct-witness checks, `{}` structural-only checks, `{}` bounded reports",
+        verification.holdout_oracle_exhaustive,
+        verification.holdout_distinct_witnesses,
+        verification.holdout_structural_only,
+        verification.holdout_bounded_reports
+    );
+    let _ = writeln!(out,
         "- Corpus uniqueness certificates: `{}` accepted (`{}` independent oracle replays, `{}` structural-only checks)",
         verification.corpus_certificates_verified,
         verification.corpus_oracle_replayed,
@@ -128,6 +135,10 @@ mod tests {
             manifest_run_id: "gl-run-test".into(),
             files_checked: 1,
             holdouts_replayed: 12,
+            holdout_oracle_exhaustive: 7,
+            holdout_distinct_witnesses: 2,
+            holdout_structural_only: 2,
+            holdout_bounded_reports: 1,
             corpus_records_replayed: 50,
             corpus_certificates_verified: 50,
             corpus_oracle_replayed: 35,
@@ -137,6 +148,7 @@ mod tests {
         };
         let md = format_acceptance_markdown(&manifest, &ver, None);
         assert!(md.contains("ACCEPTED"));
+        assert!(md.contains("`7` independent exhaustive replays, `2` distinct-witness checks, `2` structural-only checks, `1` bounded reports"));
         assert!(md.contains("`35` independent oracle replays, `15` structural-only checks"));
         assert!(md.contains("variant_semantics_and_validation"));
         let csv = format_acceptance_csv(&manifest);

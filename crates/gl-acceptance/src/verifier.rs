@@ -23,9 +23,13 @@ pub struct BundleVerificationReport {
     pub manifest_run_id: String,
     pub files_checked: usize,
     pub holdouts_replayed: usize,
+    #[serde(default)]
     pub holdout_oracle_exhaustive: usize,
+    #[serde(default)]
     pub holdout_distinct_witnesses: usize,
+    #[serde(default)]
     pub holdout_structural_only: usize,
+    #[serde(default)]
     pub holdout_bounded_reports: usize,
     pub corpus_records_replayed: usize,
     #[serde(default)]
