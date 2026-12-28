@@ -60,6 +60,10 @@ pub fn evaluate_holdout_case(
                             (false, "witness failed direct rule check".into())
                         } else if spec.dims.size <= 12 {
                             match TinyOracleSolver::solve(spec, 2, &[], oracle_budget) {
+                                Ok(o) if o.solutions.iter().any(|w| w != sol) => (
+                                    false,
+                                    "oracle found a different valid solution on claimed Unique".into(),
+                                ),
                                 Ok(o) if o.exhaustive => (
                                     o.solutions.len() == 1 && &o.solutions[0] == sol,
                                     format!("oracle count={} exhaustive=true", o.solutions.len()),
