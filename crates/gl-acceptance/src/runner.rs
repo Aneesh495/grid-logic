@@ -371,7 +371,7 @@ fn run_crosscheck_gate(
                                     1 => SolveStatus::Unique,
                                     _ => SolveStatus::Multiple,
                                 };
-                                if o.exhaustive && b.status != exp_status {
+                                if (o.exhaustive || o.solutions.len() >= 2) && b.status != exp_status {
                                     ok = false;
                                 }
                             }

@@ -8,6 +8,7 @@ use gl_core::{validate_puzzle_spec, CellCoord, PuzzleSpec, RegionLayout};
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct TinyOracleResult {
     pub solutions: Vec<Vec<u16>>,
+    /// True only when no search branch was omitted because of a node or solution limit.
     pub exhaustive: bool,
     pub nodes_visited: u64,
 }
@@ -47,6 +48,7 @@ impl TinyOracleSolver {
         let mut solutions = Vec::new();
         let mut nodes = 0u64;
         let mut aborted = false;
+        let mut limit_truncated = false;
 
         Self::backtrack(
             spec,
@@ -57,12 +59,13 @@ impl TinyOracleSolver {
             max_nodes,
             &mut nodes,
             &mut aborted,
+            &mut limit_truncated,
             &mut solutions,
         );
 
         Ok(TinyOracleResult {
             solutions,
-            exhaustive: !aborted,
+            exhaustive: !aborted && !limit_truncated,
             nodes_visited: nodes,
         })
     }
@@ -261,6 +264,7 @@ impl TinyOracleSolver {
         max_nodes: u64,
         nodes: &mut u64,
         aborted: &mut bool,
+        limit_truncated: &mut bool,
         solutions: &mut Vec<Vec<u16>>,
     ) {
         if *aborted || solutions.len() >= limit {
@@ -306,13 +310,23 @@ impl TinyOracleSolver {
             return;
         };
 
-        for v in best_cands {
+        let candidate_count = best_cands.len();
+        for (index, v) in best_cands.into_iter().enumerate() {
             grid[cell] = v;
             Self::backtrack(
-                spec, peers, grid, limit, blocked, max_nodes, nodes, aborted, solutions,
+                spec, peers, grid, limit, blocked, max_nodes, nodes, aborted, limit_truncated,
+                solutions,
             );
             grid[cell] = 0;
-            if *aborted || solutions.len() >= limit {
+            if *aborted {
+                return;
+            }
+            if solutions.len() >= limit {
+                // A cap at the final candidate need not truncate this frame. Ancestors
+                // independently record any unvisited siblings when unwinding.
+                if index + 1 < candidate_count {
+                    *limit_truncated = true;
+                }
                 return;
             }
         }

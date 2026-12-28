@@ -26,7 +26,7 @@ pub fn verify_exhaustive_solution_set(
 ) -> Result<ExhaustiveComparisonReport, String> {
     let oracle = TinyOracleSolver::solve(spec, 10_000, &[], oracle_node_budget)?;
     if !oracle.exhaustive {
-        return Err("tiny oracle exceeded node budget during exhaustive comparison".into());
+        return Err("tiny oracle reached a node or solution limit during exhaustive comparison".into());
     }
 
     let oracle_set: BTreeSet<Vec<u16>> = oracle.solutions.into_iter().collect();

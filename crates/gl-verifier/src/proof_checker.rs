@@ -189,19 +189,22 @@ impl CertificateVerifier {
                     }
                 }
             }
-            if spec.dims.size <= 12 && oracle_node_budget > 0 {
+            if errors.is_empty() && spec.dims.size <= 12 && oracle_node_budget > 0 {
                 if let Ok(oracle) =
-                    TinyOracleSolver::solve(spec, cert.limit.max(cert.count + 1), &[], oracle_node_budget)
+                    TinyOracleSolver::solve(spec, cert.count.saturating_add(1), &[], oracle_node_budget)
                 {
-                    if oracle.exhaustive {
+                    // More witnesses than claimed falsify an exact count even when
+                    // the independent search stopped at its witness cap.
+                    if oracle.solutions.len() > cert.count
+                        || (oracle.exhaustive && oracle.solutions.len() != cert.count)
+                    {
+                        errors.push(format!(
+                            "missed or spurious solution: independent tiny oracle found {} solution(s), certificate claims {}",
+                            oracle.solutions.len(),
+                            cert.count
+                        ));
+                    } else if oracle.exhaustive {
                         replayed = true;
-                        if oracle.solutions.len() != cert.count {
-                            errors.push(format!(
-                                "missed or spurious solution: independent tiny oracle found {} solution(s), certificate claims {}",
-                                oracle.solutions.len(),
-                                cert.count
-                            ));
-                        }
                     }
                 }
             }
@@ -276,14 +279,13 @@ impl CertificateVerifier {
                 std::slice::from_ref(&cert.solution),
                 oracle_node_budget,
             ) {
-                if oracle.exhaustive {
+                if !oracle.solutions.is_empty() {
+                    errors.push(
+                        "uniqueness falsified: independent tiny oracle found an alternative solution"
+                            .into(),
+                    );
+                } else if oracle.exhaustive {
                     replayed = true;
-                    if !oracle.solutions.is_empty() {
-                        errors.push(
-                            "uniqueness falsified: independent tiny oracle found an alternative solution"
-                                .into(),
-                        );
-                    }
                 }
             }
         }
