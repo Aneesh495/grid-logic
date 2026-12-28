@@ -700,4 +700,35 @@ mod exact_arrow_integration {
             }
         }
     }
+    #[test]
+    fn wide_two_cell_arrow_retains_only_reachable_bulb_digits() {
+        let mut state = TrailState::new(16);
+        let shaft: Vec<usize> = (20..29).collect();
+        state.domains[0].set_raw_u64(1 << 7); // 8 * 16
+        state.domains[1].set_raw_u64(3); // +1 or +2
+        for &c in &shaft {
+            state.domains[c].set_raw_u64((1 << 12) | (1 << 14)); // 13 or 15
+        }
+        let before = state.state_digest();
+        state.push_level();
+        assert_eq!(propagate_arrow(&mut state, &[0, 1], &shaft, true, 16), Ok(true));
+        assert_eq!(state.domains[1].raw_u64(), 1); // 129 reachable, 130 impossible
+        assert!(shaft.iter().all(|&c| state.domains[c].raw_u64() == (1 << 12) | (1 << 14)));
+        state.rollback();
+        assert_eq!(state.state_digest(), before);
+        state.domains[1].set_raw_u64(2);
+        assert!(propagate_arrow(&mut state, &[0, 1], &shaft, true, 16).is_err());
+    }
+
+    #[test]
+    fn wide_repeated_cage_detects_parity_without_enumeration() {
+        let mut state = TrailState::new(16);
+        let cells: Vec<usize> = (20..29).collect();
+        for &c in &cells {
+            state.domains[c].set_raw_u64((1 << 12) | (1 << 14));
+        }
+        assert!(propagate_killer(&mut state, &cells, 130, false, 16).is_err());
+        assert_eq!(propagate_killer(&mut state, &cells, 129, false, 16), Ok(false));
+    }
+
 }
