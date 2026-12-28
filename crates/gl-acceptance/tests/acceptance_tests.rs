@@ -62,8 +62,11 @@ fn acceptance_pilot_and_five_semantic_negative_controls_pass() {
     assert_eq!(summary.large_and_cancellation_checks.len(), 2);
 
     // Every generator phase must occur in the independent deep sample.
-    let sampling: serde_json::Value =
-        gl_core::read_verified_json(&dir.join("crosscheck_summary.json")).unwrap();
+    // The typed read above verified the envelope digest. Inspect the raw
+    // payload here so the regression also compiles against the legacy schema.
+    let envelope: serde_json::Value = serde_json::from_slice(
+        &std::fs::read(dir.join("crosscheck_summary.json")).unwrap()).unwrap();
+    let sampling = &envelope["payload"];
     for name in ["classic_4x4", "classic_6x6", "classic_9x9", "diagonal_6x6",
         "anti_knight_6x6", "jigsaw_4x4", "killer_thermo_4x4"] {
         assert_eq!(sampling["deep_by_category"][name], 126, "deep sample {name}");
