@@ -300,12 +300,14 @@ pub fn generate_verified_corpus(
 
     #[derive(Serialize)]
     struct JsonlRecord<'a> {
+        record_version: u32,
         index: usize,
         slice: &'a str,
         seed: u64,
         spec: &'a gl_core::PuzzleSpec,
         solution: &'a [u16],
         uniqueness_cert_hash: &'a str,
+        uniqueness_certificate: &'a gl_core::UniquenessCertificate,
         difficulty: &'a DifficultyBand,
         difficulty_score: u32,
         tutor_steps: usize,
@@ -322,12 +324,14 @@ pub fn generate_verified_corpus(
             .or_insert(0) += 1;
 
         let rec = JsonlRecord {
+            record_version: 2,
             index: idx,
             slice: slice_label,
             seed: *seed,
             spec: &gp.spec,
             solution: &gp.solution,
             uniqueness_cert_hash: &gp.uniqueness.cert_hash,
+            uniqueness_certificate: &gp.uniqueness,
             difficulty: &gp.difficulty.band,
             difficulty_score: gp.difficulty.score,
             tutor_steps: gp.difficulty.tutor_steps,

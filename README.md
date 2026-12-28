@@ -48,3 +48,14 @@ make verify
 - Independent tiny-oracle enumeration cross-checks operate within configured `oracle_budget`; high-size grids (`25x25`, `36x36`) use direct rule verification and trace state-machine validation rather than full secondary enumeration.
 - Extended profile grids above `25x25` enforce arithmetic bounds propagation rather than exhaustive killer tuple enumeration.
 - OCR focuses on aligned rasterized PNG/PGM/PPM inputs paired with mandatory user review below confidence threshold `0.70`.
+
+### Versioned corpus proof retention
+
+New acceptance corpus JSONL rows retain the full typed uniqueness certificate,
+its digest and the certified solution (record version 2). The independent bundle
+verifier checks the row/certificate binding and replays the proof verifier for
+every record. It reports the number of accepted certificates separately from
+completed independent tiny-oracle replays and structural-only checks. A bounded
+or unavailable oracle replay is not a mathematical proof of uniqueness.
+Historical hash-only rows cannot pass this stronger acceptance gate; regenerate
+the evidence bundle rather than treat an archived hash as a retained proof.

@@ -23,6 +23,12 @@ pub struct BundleVerificationReport {
     pub files_checked: usize,
     pub holdouts_replayed: usize,
     pub corpus_records_replayed: usize,
+    #[serde(default)]
+    pub corpus_certificates_verified: usize,
+    #[serde(default)]
+    pub corpus_oracle_replayed: usize,
+    #[serde(default)]
+    pub corpus_structural_only: usize,
     pub negative_controls: Vec<NegativeControlOutcome>,
     pub errors: Vec<String>,
 }
@@ -147,6 +153,9 @@ pub fn verify_evidence_bundle(
         .map_err(|e| format!("failed to open corpus.jsonl: {e}"))?;
     let reader = BufReader::new(corpus_file);
     let mut corpus_records_replayed = 0usize;
+    let mut corpus_certificates_verified = 0usize;
+    let mut corpus_oracle_replayed = 0usize;
+    let mut corpus_structural_only = 0usize;
     let mut observed_slices = BTreeMap::<String, usize>::new();
     let (dataset_hash, _) = sha256_file(&bundle_dir.join("corpus/corpus.jsonl"))?;
     if dataset_hash != corpus_manifest.dataset_sha256 {
@@ -155,10 +164,13 @@ pub fn verify_evidence_bundle(
 
     #[derive(Deserialize)]
     struct CorpusRow {
+        record_version: Option<u32>,
         index: usize,
         slice: String,
         spec: PuzzleSpec,
         solution: Vec<u16>,
+        uniqueness_cert_hash: Option<String>,
+        uniqueness_certificate: Option<UniquenessCertificate>,
     }
 
     for (line_no, line_res) in reader.lines().enumerate() {
@@ -177,6 +189,39 @@ pub fn verify_evidence_bundle(
                 row.index, row.slice
             ));
         }
+        // A legacy hash-only row cannot establish that its proof was actually
+        // retained, matched to this witness, or independently checked.
+        let Some(cert) = row.uniqueness_certificate else {
+            errors.push(format!("corpus entry #{} lacks a retained uniqueness certificate", row.index));
+            continue;
+        };
+        if row.record_version != Some(2)
+            || row.uniqueness_cert_hash.as_deref() != Some(cert.cert_hash.as_str())
+            || row.solution != cert.solution
+        {
+            errors.push(format!(
+                "corpus entry #{} uniqueness certificate/version/witness binding mismatch",
+                row.index
+            ));
+            continue;
+        }
+        let verdict = CertificateVerifier::verify_uniqueness(&row.spec, &cert, 100_000);
+        if !verdict.accepted {
+            errors.push(format!(
+                "corpus entry #{} uniqueness certificate rejected: {}",
+                row.index, verdict.reason
+            ));
+        } else {
+            corpus_certificates_verified += 1;
+            if verdict.checked_oracle_replay {
+                corpus_oracle_replayed += 1;
+            } else {
+                corpus_structural_only += 1;
+            }
+        }
+    }
+    if corpus_certificates_verified != corpus_records_replayed {
+        errors.push("corpus retained uniqueness certificate denominator differs from row count".into());
     }
     if corpus_records_replayed != corpus_manifest.total_verified {
         errors.push(format!(
@@ -229,6 +274,9 @@ pub fn verify_evidence_bundle(
         files_checked: manifest.files.len(),
         holdouts_replayed,
         corpus_records_replayed,
+        corpus_certificates_verified,
+        corpus_oracle_replayed,
+        corpus_structural_only,
         negative_controls,
         errors,
     })

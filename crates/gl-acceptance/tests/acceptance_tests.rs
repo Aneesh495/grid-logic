@@ -33,6 +33,12 @@ fn acceptance_pilot_and_five_semantic_negative_controls_pass() {
     let report = verifier::verify_evidence_bundle(&dir, true).unwrap();
     assert!(report.accepted, "verifier errors: {:?}", report.errors);
     assert_eq!(report.negative_controls.len(), 5);
+    assert_eq!(report.corpus_certificates_verified, report.corpus_records_replayed);
+    assert_eq!(
+        report.corpus_oracle_replayed + report.corpus_structural_only,
+        report.corpus_records_replayed
+    );
+    assert!(report.corpus_oracle_replayed > 0, "pilot must independently replay at least one uniqueness proof");
     assert!(report
         .negative_controls
         .iter()
@@ -44,15 +50,56 @@ fn acceptance_pilot_and_five_semantic_negative_controls_pass() {
         gl_core::read_verified_json(&dir.join("corpus/manifest.json")).unwrap();
     let jsonl = dir.join("corpus/corpus.jsonl");
     let contents = std::fs::read_to_string(&jsonl).unwrap();
-    let mut rows: Vec<&str> = contents.lines().collect();
+    let mut rows: Vec<serde_json::Value> = contents.lines()
+        .map(|line| serde_json::from_str(line).unwrap())
+        .collect();
     assert_eq!(rows.len(), corpus.total_verified);
-    rows.pop();
-    std::fs::write(&jsonl, format!("{}\n", rows.join("\n"))).unwrap();
+    assert!(rows.iter().all(|row| row["record_version"] == 2
+        && row["uniqueness_certificate"]["cert_hash"] == row["uniqueness_cert_hash"]));
 
-    // Refresh file integrity metadata to isolate the semantic completeness check.
-    let mut incomplete = corpus.clone();
-    incomplete.dataset_sha256 = gl_acceptance::bundle::sha256_file(&jsonl).unwrap().0;
-    gl_core::write_atomic_json(&dir.join("corpus/manifest.json"), &incomplete).unwrap();
+    // Recompute file hashes rather than rely on the outer integrity check.
+    let mut forged = rows[0].clone();
+    forged["uniqueness_cert_hash"] = serde_json::Value::String("wrong-proof-hash".into());
+    let original = std::mem::replace(&mut rows[0], forged);
+    rewrite_corpus_and_manifest(&dir, &corpus, &rows);
+    let forged_report = verifier::verify_evidence_bundle(&dir, false).unwrap();
+    assert!(!forged_report.accepted);
+    assert!(forged_report.errors.iter().any(|err| err.contains("uniqueness certificate/version/witness binding mismatch")));
+    assert_eq!(forged_report.corpus_certificates_verified + 1, report.corpus_certificates_verified);
+
+    // A missing legacy proof must be rejected even when a hash is retained.
+    rows[0] = original.clone();
+    rows[0].as_object_mut().unwrap().remove("uniqueness_certificate");
+    rewrite_corpus_and_manifest(&dir, &corpus, &rows);
+    let missing_proof = verifier::verify_evidence_bundle(&dir, false).unwrap();
+    assert!(!missing_proof.accepted);
+    assert!(missing_proof.errors.iter().any(|err| err.contains("lacks a retained uniqueness certificate")));
+
+    // Restore the proof, then remove the final valid row to isolate completeness.
+    rows[0] = original;
+    rows.pop();
+    rewrite_corpus_and_manifest(&dir, &corpus, &rows);
+    let incomplete_report = verifier::verify_evidence_bundle(&dir, false).unwrap();
+    assert_eq!(
+        (report.corpus_records_replayed, incomplete_report.accepted),
+        (corpus.total_verified, false),
+        "every row must be checked and missing rows must fail"
+    );
+
+    let _ = std::fs::remove_dir_all(&dir);
+}
+
+fn rewrite_corpus_and_manifest(
+    dir: &std::path::Path,
+    corpus: &gl_generator::corpus::CorpusManifest,
+    rows: &[serde_json::Value],
+) {
+    let jsonl = dir.join("corpus/corpus.jsonl");
+    let content = rows.iter().map(|row| serde_json::to_string(row).unwrap()).collect::<Vec<_>>().join("\n");
+    std::fs::write(&jsonl, format!("{content}\n")).unwrap();
+    let mut revised = corpus.clone();
+    revised.dataset_sha256 = gl_acceptance::bundle::sha256_file(&jsonl).unwrap().0;
+    gl_core::write_atomic_json(&dir.join("corpus/manifest.json"), &revised).unwrap();
     let mut bundle: gl_acceptance::bundle::BundleManifest =
         gl_core::read_verified_json(&dir.join("bundle_manifest.json")).unwrap();
     for file in &mut bundle.files {
@@ -63,12 +110,4 @@ fn acceptance_pilot_and_five_semantic_negative_controls_pass() {
         }
     }
     gl_core::write_atomic_json(&dir.join("bundle_manifest.json"), &bundle).unwrap();
-    let incomplete_report = verifier::verify_evidence_bundle(&dir, false).unwrap();
-    assert_eq!(
-        (report.corpus_records_replayed, incomplete_report.accepted),
-        (corpus.total_verified, false),
-        "every row must be checked and missing rows must fail"
-    );
-
-    let _ = std::fs::remove_dir_all(&dir);
 }
