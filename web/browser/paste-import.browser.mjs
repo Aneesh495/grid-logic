@@ -114,7 +114,7 @@ try {
       const r = Math.floor(i/size), c = i%size;
       return (r*b + Math.floor(r/b) + c)%size + 1;
     });
-    givens[1]=0; givens[2]=0;
+    givens[1]=0; givens[2]=0; givens[size-1]=0;
     const spec={schema_version:"grid-logic/v1",id:null,dims:{size,layout:{kind:"rectangular",block_rows:b,block_cols:b}},
       variants:{classic:true,diagonal:false,jigsaw:false,anti_knight:false,killer:false,thermometer:false,arrow:false},
       givens,killer_cages:[],thermometers:[],arrows:[],allow_overlapping_cages:false,
@@ -128,8 +128,9 @@ try {
   }
   async function key(key, modifiers=0) {
     const code=key.length===1 && /[a-z]/i.test(key) ? "Key"+key.toUpperCase() : key;
-    await send("Input.dispatchKeyEvent",{type:"keyDown",key,code,modifiers});
-    await send("Input.dispatchKeyEvent",{type:"keyUp",key,code,modifiers});
+    const windowsVirtualKeyCode=key.length===1?key.toUpperCase().charCodeAt(0):({Enter:13,ArrowRight:39,ArrowLeft:37}[key]??0);
+    await send("Input.dispatchKeyEvent",{type:"keyDown",key,code,modifiers,windowsVirtualKeyCode});
+    await send("Input.dispatchKeyEvent",{type:"keyUp",key,code,modifiers,windowsVirtualKeyCode});
   }
   function noteLabels(i) {
     return evaluate(`Array.from(${cell(i)}.querySelectorAll('.note-digit'), e=>e.textContent)`);
@@ -156,7 +157,13 @@ try {
     await key("n", 1); // Alt+N
     await until(() => evaluate(`${notesButton}.getAttribute('aria-pressed') === 'true'`), "Alt+N did not toggle notes");
   });
-  for (const [b, labels] of [[5, ["A","Y"]], [6, ["Z","36"]], [8, ["Z","36","64"]]]) {
+  await check("25x25 N is a symbol, not a notes shortcut; Ctrl+A does not type", async () => {
+    await loadSize(5); await focusCell(1); await key("a",2);
+    assert.ok((await evaluate(`${cell(1)}.getAttribute('aria-label')`)).includes("Empty"), "Ctrl+A entered a symbol");
+    await key("n");
+    await until(() => evaluate(`${cell(1)}.getAttribute('aria-label').includes('Entered N')`), "N was swallowed by the notes shortcut");
+  });
+  for (const [b, labels] of [[5, ["A","P"]], [6, ["Z","36"]], [8, ["Z","36","64"]]]) {
     await check(`${b*b}x${b*b} highest candidates through keyboard-accessible keypad`, async () => {
       await loadSize(b); await focusCell(1); await setNotes(true);
       for (const label of labels) await enterViaKeypad(label);
@@ -167,6 +174,15 @@ try {
         return {label:e.textContent,positive:r.width>0&&r.height>0,inside:r.x>=p.x-1&&r.y>=p.y-1&&r.right<=p.right+1&&r.bottom<=p.bottom+1};
       })`);
       assert.ok(box.every(x=>x.positive&&x.inside), "candidate glyphs overflow their note grid: "+JSON.stringify(box));
+    });
+  }
+  for (const b of [6,8]) {
+    await check(`${b*b}x${b*b} automatic highest candidate is visible`, async () => {
+      await loadSize(b);
+      await evaluate("[...document.querySelectorAll('button')].find(b=>b.textContent==='Auto-Fill Notes').click()");
+      const idx=b*b-1, label=String(b*b);
+      await until(() => evaluate(`${cell(idx)}.getAttribute('aria-label').includes('Notes ${label}')`), "Automatic high candidate wasn't announced");
+      assert.deepEqual(await noteLabels(idx), [label], "Automatically computed high candidate was visually absent");
     });
   }
   await check("9x9 legacy notes key still works and no symbol on Ctrl+A", async () => {
