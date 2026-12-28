@@ -40,11 +40,20 @@ pub struct BundleVerificationReport {
     #[serde(default)]
     pub corpus_structural_only: usize,
     #[serde(default)]
+    pub corpus_replay_by_slice: BTreeMap<String, CorpusReplayCoverage>,
+    #[serde(default)]
     pub corpus_profile: String,
     #[serde(default)]
     pub corpus_diversity: CorpusDiversity,
     pub negative_controls: Vec<NegativeControlOutcome>,
     pub errors: Vec<String>,
+}
+
+/// Actual detached-verifier evidence, never inferred from generator counts.
+#[derive(Debug, Clone, Default, PartialEq, Eq, Serialize, Deserialize)]
+pub struct CorpusReplayCoverage {
+    pub oracle_replayed: usize,
+    pub structural_only: usize,
 }
 
 /// Outcome of a single semantic negative control mutation test.
@@ -300,6 +309,7 @@ pub fn verify_evidence_bundle(
     let mut corpus_certificates_verified = 0usize;
     let mut corpus_oracle_replayed = 0usize;
     let mut corpus_structural_only = 0usize;
+    let mut corpus_replay_by_slice = BTreeMap::<String, CorpusReplayCoverage>::new();
     let mut observed_slices = BTreeMap::<String, usize>::new();
     let mut observed_difficulties = BTreeMap::<String, usize>::new();
     let mut diversity = DiversityAccumulator::default();
@@ -404,10 +414,13 @@ pub fn verify_evidence_bundle(
         } else {
             corpus_certificates_verified += 1;
             diversity.observe(&row.slice, &row.spec, &cert.cert_hash);
+            let coverage = corpus_replay_by_slice.entry(row.slice.clone()).or_default();
             if verdict.checked_oracle_replay {
                 corpus_oracle_replayed += 1;
+                coverage.oracle_replayed += 1;
             } else {
                 corpus_structural_only += 1;
+                coverage.structural_only += 1;
             }
         }
     }
@@ -485,6 +498,7 @@ pub fn verify_evidence_bundle(
         corpus_certificates_verified,
         corpus_oracle_replayed,
         corpus_structural_only,
+        corpus_replay_by_slice,
         corpus_profile: corpus_profile.into(),
         corpus_diversity,
         negative_controls,

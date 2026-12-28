@@ -272,12 +272,20 @@ impl CertificateVerifier {
 
         // 3. Independent replay check against TinyOracleSolver blocking the certified solution
         let mut replayed = false;
-        if spec.dims.size <= 16 && oracle_node_budget > 0 {
+        // The independent oracle also handles dense larger peer-only
+        // boards. Keep a tighter bounded budget for these probes; a stopped
+        // replay remains structural-only rather than a uniqueness proof.
+        let size = spec.dims.size;
+        let dense_large = size > 16 && size <= 36
+            && spec.givens.iter().filter(|&&v| v != 0).count() >= size * size / 2
+            && spec.killer_cages.is_empty() && spec.thermometers.is_empty() && spec.arrows.is_empty();
+        if (size <= 16 || dense_large) && oracle_node_budget > 0 {
+            let budget = if dense_large { oracle_node_budget.min(10_000) } else { oracle_node_budget };
             if let Ok(oracle) = TinyOracleSolver::solve(
                 spec,
                 1,
                 std::slice::from_ref(&cert.solution),
-                oracle_node_budget,
+                budget,
             ) {
                 if !oracle.solutions.is_empty() {
                     errors.push(

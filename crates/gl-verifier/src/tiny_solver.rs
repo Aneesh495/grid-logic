@@ -2,7 +2,7 @@
 //!
 //! Intentionally shares zero propagation, trail, DLX, or SAT code with `gl-solver`.
 
-use gl_core::{validate_puzzle_spec, CellCoord, PuzzleSpec, RegionLayout};
+use gl_core::{validate_puzzle_spec, PuzzleSpec, RegionLayout};
 
 /// Result returned by [`TinyOracleSolver`].
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -15,6 +15,36 @@ pub struct TinyOracleResult {
 
 /// Minimal independent backtracking oracle solver checking constraints directly per step.
 pub struct TinyOracleSolver;
+
+// Independent index built solely from declared cells; shares no propagation
+// state or rule graph with the production solver.
+struct OracleIndex {
+    peers: Vec<Vec<usize>>,
+    thermometers: Vec<Vec<usize>>,
+    cages: Vec<Vec<usize>>,
+    arrows: Vec<Vec<usize>>,
+}
+
+impl OracleIndex {
+    fn new(spec: &PuzzleSpec, peers: Vec<Vec<usize>>) -> Self {
+        let n = spec.dims.size * spec.dims.size;
+        let mut thermometers = vec![Vec::new(); n];
+        let mut cages = vec![Vec::new(); n];
+        let mut arrows = vec![Vec::new(); n];
+        for (i, thermo) in spec.thermometers.iter().enumerate() {
+            for &cell in &thermo.cells { thermometers[cell].push(i); }
+        }
+        for (i, cage) in spec.killer_cages.iter().enumerate() {
+            for &cell in &cage.cells { cages[cell].push(i); }
+        }
+        for (i, arrow) in spec.arrows.iter().enumerate() {
+            for &cell in arrow.bulb_cells.iter().chain(&arrow.shaft_cells) {
+                arrows[cell].push(i);
+            }
+        }
+        Self { peers, thermometers, cages, arrows }
+    }
+}
 
 impl TinyOracleSolver {
     /// Solves `spec` up to `limit` solutions, skipping `blocked`, bounded by `max_nodes`.
@@ -32,11 +62,11 @@ impl TinyOracleSolver {
         let size = spec.dims.size;
         let cell_count = size * size;
         let mut grid = spec.givens.clone();
-        let peers = Self::build_peer_table(spec);
+        let index = OracleIndex::new(spec, Self::build_peer_table(spec));
 
         // Verify initial givens do not conflict
         for idx in 0..cell_count {
-            if grid[idx] != 0 && !Self::is_consistent_cell(spec, &peers, &grid, idx, grid[idx]) {
+            if grid[idx] != 0 && !Self::is_consistent_cell(spec, &index, &grid, idx, grid[idx]) {
                 return Ok(TinyOracleResult {
                     solutions: Vec::new(),
                     exhaustive: true,
@@ -52,7 +82,7 @@ impl TinyOracleSolver {
 
         Self::backtrack(
             spec,
-            &peers,
+            &index,
             &mut grid,
             limit.max(1),
             blocked,
@@ -121,20 +151,26 @@ impl TinyOracleSolver {
 
     fn is_consistent_cell(
         spec: &PuzzleSpec,
-        peers: &[Vec<usize>],
+        index: &OracleIndex,
+        grid: &[u16],
+        cell: usize,
+        val: u16,
+    ) -> bool {
+        !index.peers[cell].iter().any(|&p| grid[p] == val)
+            && Self::arithmetic_consistent(spec, index, grid, cell, val)
+    }
+
+    fn arithmetic_consistent(
+        spec: &PuzzleSpec,
+        index: &OracleIndex,
         grid: &[u16],
         cell: usize,
         val: u16,
     ) -> bool {
         let size = spec.dims.size;
-        for &p in &peers[cell] {
-            if grid[p] == val {
-                return false;
-            }
-        }
-
-        // Check thermometers involving cell
-        for thermo in &spec.thermometers {
+        // Only consult constraints that mention this cell.
+        for &i in &index.thermometers[cell] {
+            let thermo = &spec.thermometers[i];
             if let Some(pos) = thermo.cells.iter().position(|&c| c == cell) {
                 let len = thermo.cells.len();
                 let min_v = (pos + 1) as u16;
@@ -160,10 +196,14 @@ impl TinyOracleSolver {
         }
 
         // Check killer cages involving cell
-        for cage in &spec.killer_cages {
-            if cage.cells.contains(&cell) {
+        for &i in &index.cages[cell] {
+            let cage = &spec.killer_cages[i];
+            {
                 let mut sum = val as u32;
                 let mut empty_rem = 0usize;
+                let mut used = if cage.distinct && size <= 64 { 1u64 << (val - 1) } else { 0 };
+                let mut wide_used = if cage.distinct && size > 64 { vec![false; size + 1] } else { Vec::new() };
+                if !wide_used.is_empty() { wide_used[val as usize] = true; }
                 for &oc in &cage.cells {
                     if oc == cell {
                         continue;
@@ -172,8 +212,15 @@ impl TinyOracleSolver {
                     if ov == 0 {
                         empty_rem += 1;
                     } else {
-                        if cage.distinct && ov == val {
-                            return false;
+                        if cage.distinct {
+                            if size <= 64 {
+                                let bit = 1u64 << (ov - 1);
+                                if used & bit != 0 { return false; }
+                                used |= bit;
+                            } else {
+                                if wide_used[ov as usize] { return false; }
+                                wide_used[ov as usize] = true;
+                            }
                         }
                         sum += ov as u32;
                     }
@@ -185,8 +232,19 @@ impl TinyOracleSolver {
                     return false;
                 }
                 if empty_rem > 0 {
-                    let min_add = empty_rem as u32;
-                    let max_add = (empty_rem * size) as u32;
+                    // For distinct cages, even an optimistic completion
+                    // must use different unused symbols. The smallest and
+                    // largest possible sums are safe bounds (no peer assumptions).
+                    let (min_add, max_add) = if cage.distinct {
+                        let unused: Vec<u32> = (1..=size as u32)
+                            .filter(|&v| if size <= 64 { used & (1u64 << (v - 1)) == 0 }
+                                else { !wide_used[v as usize] }).collect();
+                        if unused.len() < empty_rem { return false; }
+                        (unused.iter().take(empty_rem).sum::<u32>(),
+                         unused.iter().rev().take(empty_rem).sum::<u32>())
+                    } else {
+                        (empty_rem as u32, (empty_rem * size) as u32)
+                    };
                     if sum + min_add > cage.target || sum + max_add < cage.target {
                         return false;
                     }
@@ -195,10 +253,9 @@ impl TinyOracleSolver {
         }
 
         // Check arrows involving cell
-        for arrow in &spec.arrows {
-            let in_bulb = arrow.bulb_cells.contains(&cell);
-            let in_shaft = arrow.shaft_cells.contains(&cell);
-            if in_bulb || in_shaft {
+        for &i in &index.arrows[cell] {
+            let arrow = &spec.arrows[i];
+            {
                 let radix = if arrow.base_size_pill || size > 9 {
                     size as u32
                 } else {
@@ -250,14 +307,13 @@ impl TinyOracleSolver {
             }
         }
 
-        let _ = CellCoord::new(0, 0);
         true
     }
 
     #[allow(clippy::too_many_arguments)]
     fn backtrack(
         spec: &PuzzleSpec,
-        peers: &[Vec<usize>],
+        index: &OracleIndex,
         grid: &mut [u16],
         limit: usize,
         blocked: &[Vec<u16>],
@@ -284,9 +340,28 @@ impl TinyOracleSolver {
         for idx in 0..grid.len() {
             if grid[idx] == 0 {
                 let mut cands = Vec::new();
-                for v in 1..=(size as u16) {
-                    if Self::is_consistent_cell(spec, peers, grid, idx, v) {
-                        cands.push(v);
+                // Eliminate peer symbols in one independent pass rather than
+                // visiting every peer once per possible value.
+                if size <= 64 {
+                    let mut mask = if size == 64 { u64::MAX } else { (1u64 << size) - 1 };
+                    for &peer in &index.peers[idx] {
+                        let value = grid[peer];
+                        if value != 0 { mask &= !(1u64 << (value - 1)); }
+                    }
+                    while mask != 0 {
+                        let v = (mask.trailing_zeros() + 1) as u16;
+                        mask &= mask - 1;
+                        if Self::arithmetic_consistent(spec, index, grid, idx, v) {
+                            cands.push(v);
+                        }
+                    }
+                } else {
+                    // Preserve existing direct semantics for custom alphabets
+                    // wider than one native word.
+                    for v in 1..=(size as u16) {
+                        if Self::is_consistent_cell(spec, index, grid, idx, v) {
+                            cands.push(v);
+                        }
                     }
                 }
                 if cands.is_empty() {
@@ -311,10 +386,10 @@ impl TinyOracleSolver {
         };
 
         let candidate_count = best_cands.len();
-        for (index, v) in best_cands.into_iter().enumerate() {
+        for (candidate_index, v) in best_cands.into_iter().enumerate() {
             grid[cell] = v;
             Self::backtrack(
-                spec, peers, grid, limit, blocked, max_nodes, nodes, aborted, limit_truncated,
+                spec, index, grid, limit, blocked, max_nodes, nodes, aborted, limit_truncated,
                 solutions,
             );
             grid[cell] = 0;
@@ -324,7 +399,7 @@ impl TinyOracleSolver {
             if solutions.len() >= limit {
                 // A cap at the final candidate need not truncate this frame. Ancestors
                 // independently record any unvisited siblings when unwinding.
-                if index + 1 < candidate_count {
+                if candidate_index + 1 < candidate_count {
                     *limit_truncated = true;
                 }
                 return;

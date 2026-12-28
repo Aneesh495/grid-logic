@@ -40,6 +40,14 @@ fn acceptance_pilot_and_five_semantic_negative_controls_pass() {
         report.corpus_records_replayed
     );
     assert!(report.corpus_oracle_replayed > 0, "pilot must independently replay at least one uniqueness proof");
+    assert_eq!(report.corpus_replay_by_slice.values().map(|c| c.oracle_replayed).sum::<usize>(),
+        report.corpus_oracle_replayed);
+    assert_eq!(report.corpus_replay_by_slice.values().map(|c| c.structural_only).sum::<usize>(),
+        report.corpus_structural_only);
+    for (slice, coverage) in &report.corpus_replay_by_slice {
+        assert_eq!(coverage.oracle_replayed + coverage.structural_only,
+            report.corpus_diversity.by_slice[slice].records);
+    }
     assert!(report
         .negative_controls
         .iter()

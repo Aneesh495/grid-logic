@@ -43,6 +43,13 @@ pub fn format_acceptance_markdown(
         verification.corpus_oracle_replayed,
         verification.corpus_structural_only
     );
+    if !verification.corpus_replay_by_slice.is_empty() {
+        let _ = writeln!(out, "\n| Corpus slice | Independent oracle | Structural only |");
+        let _ = writeln!(out, "| --- | ---: | ---: |");
+        for (slice, coverage) in &verification.corpus_replay_by_slice {
+            let _ = writeln!(out, "| `{}` | {} | {} |", slice, coverage.oracle_replayed, coverage.structural_only);
+        }
+    }
     if !verification.corpus_profile.is_empty() {
         let counts = &verification.corpus_diversity.total;
         let _ = writeln!(out,
@@ -150,6 +157,7 @@ mod tests {
             corpus_certificates_verified: 50,
             corpus_oracle_replayed: 35,
             corpus_structural_only: 15,
+            corpus_replay_by_slice: Default::default(),
             corpus_profile: "pilot".into(),
             corpus_diversity: gl_generator::corpus::CorpusDiversity {
                 total: gl_generator::corpus::DiversityCounts {
