@@ -30,6 +30,8 @@ Start the interactive server and open `http://127.0.0.1:8787`:
 ./target/release/grid-logic serve --bind 127.0.0.1:8787 --static-dir web/dist
 ```
 
+For extended boards, the grid scrolls horizontally and vertically. At the default zoom the full candidate lattice is rendered, including numeric candidates 36-64. Use A-Z where available, Alt+N for notes and Alt+H for hints; bare N/H keep their shortcuts only where they are not legal symbols. The full keypad is keyboard reachable, including two-digit symbols.
+
 Run full acceptance and independent verification (6 gates, 10,002 cross-checks, 5,415 verified puzzle records and at least 5,000 distinct D4/symbol classes, and 5 re-hashed negative controls):
 ```bash
 make acceptance

@@ -28,19 +28,19 @@ export const KeyboardGuideModal: React.FC<KeyboardGuideModalProps> = ({ onClose 
               <td>Move selection across grid cells (wraps cleanly at edges)</td>
             </tr>
             <tr>
-              <td>1-9, A-P</td>
-              <td>Enter symbol or toggle pencil-mark candidate when Notes is ON</td>
+              <td>1-9, A-Z (where available)</td>
+              <td>Enter symbol or toggle pencil-mark candidate when Notes is ON. For numeric symbols 36-64, Tab to the labeled keypad button and press Enter or Space.</td>
             </tr>
             <tr>
               <td>Backspace / Delete / 0</td>
               <td>Clear selected editable cell or given in Edit Givens mode</td>
             </tr>
             <tr>
-              <td>N</td>
+              <td>Alt+N (or N when not a symbol)</td>
               <td>Toggle Candidate Notes mode</td>
             </tr>
             <tr>
-              <td>H</td>
+              <td>Alt+H (or H when not a symbol)</td>
               <td>Request next checked local deduction step from Human Tutor</td>
             </tr>
             <tr>
