@@ -49,7 +49,7 @@ pub fn propagate_arithmetic_exact_dp(
     Ok(changed)
 }
 
-fn propagate_nondistinct_sum_dp(
+pub(crate) fn propagate_nondistinct_sum_dp(
     state: &mut TrailState,
     cells: &[usize],
     target: usize,
@@ -348,5 +348,49 @@ mod distinct_support_tests {
             d.set_raw_u64(3);
         }
         assert!(distinct_sum_support(&impossible, 45, 16).is_none());
+    }
+}
+
+
+#[cfg(test)]
+mod nondistinct_support_tests {
+    use super::*;
+
+    #[test]
+    fn exact_repeated_sum_support_matches_every_small_literal_tuple() {
+        for a in 1u64..8 {
+            for b in 1u64..8 {
+                for c in 1u64..8 {
+                    let masks = [a, b, c];
+                    for target in 0..=9 {
+                        let mut state = TrailState::new(3);
+                        for (i, mask) in masks.into_iter().enumerate() {
+                            state.domains[i].set_raw_u64(mask);
+                        }
+                        let mut allowed = [0u64; 3];
+                        let mut any = false;
+                        for x in state.domains[0].iter() {
+                            for y in state.domains[1].iter() {
+                                for z in state.domains[2].iter() {
+                                    if usize::from(x + y + z) == target {
+                                        any = true;
+                                        for (i, v) in [x, y, z].into_iter().enumerate() {
+                                            allowed[i] |= 1u64 << (v - 1);
+                                        }
+                                    }
+                                }
+                            }
+                        }
+                        let result = propagate_nondistinct_sum_dp(&mut state, &[0, 1, 2], target, 3);
+                        assert_eq!(result.is_ok(), any);
+                        if any {
+                            for (i, mask) in allowed.into_iter().enumerate() {
+                                assert_eq!(state.domains[i].raw_u64(), mask);
+                            }
+                        }
+                    }
+                }
+            }
+        }
     }
 }

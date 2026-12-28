@@ -258,6 +258,11 @@ fn propagate_killer(
         return Ok(changed);
     }
 
+    // Reachable sums preserve holes in repeated-value domains and scale to long cages.
+    if !distinct && cells.len() <= 64 && target <= 127 {
+        return crate::killer_dp_exact::propagate_nondistinct_sum_dp(state, cells, target as usize, size);
+    }
+
     // Exact backtracking feasibility union for small/medium cages (standard profile)
     if cells.len() <= 8 && size <= 25 {
         let k = cells.len();
@@ -526,7 +531,7 @@ mod exact_cage_integration {
     use super::*;
     use gl_core::{CancellationToken, CellMembership, SolverBudget};
 
-    fn cage_graph(target: u32) -> RuleGraph {
+    fn cage_graph(target: u32, distinct: bool) -> RuleGraph {
         let cells: Vec<usize> = (0..9).collect();
         let mut membership = vec![CellMembership::default(); 16 * 16];
         for &cell in &cells {
@@ -541,10 +546,31 @@ mod exact_cage_integration {
                 id: "long".into(),
                 cells,
                 target,
-                distinct: true,
+                distinct,
             }],
             cell_membership: membership,
         }
+    }
+
+    #[test]
+    fn production_fixpoint_detects_long_repeated_sum_parity_gap() {
+        let mut state = TrailState::new(16);
+        for d in &mut state.domains[..9] {
+            d.set_raw_u64(5);
+        }
+        let mut guard = BudgetGuard::new(SolverBudget::default(), CancellationToken::new());
+        assert!(matches!(propagate_to_fixpoint(&mut state, &cage_graph(18, false), &mut guard),
+            PropOutcome::Conflict { .. }));
+        let mut feasible = TrailState::new(16);
+        for d in &mut feasible.domains[..9] {
+            d.set_raw_u64(5);
+        }
+        let before = feasible.state_digest();
+        feasible.push_level();
+        assert_eq!(propagate_to_fixpoint(&mut feasible, &cage_graph(9, false), &mut guard), PropOutcome::Fixpoint);
+        assert!(feasible.domains[..9].iter().all(|d| d.raw_u64() == 1));
+        feasible.rollback();
+        assert_eq!(feasible.state_digest(), before);
     }
 
     #[test]
@@ -553,14 +579,14 @@ mod exact_cage_integration {
         let initial = state.state_digest();
         state.push_level();
         let mut guard = BudgetGuard::new(SolverBudget::default(), CancellationToken::new());
-        assert_eq!(propagate_to_fixpoint(&mut state, &cage_graph(45), &mut guard), PropOutcome::Fixpoint);
+        assert_eq!(propagate_to_fixpoint(&mut state, &cage_graph(45, true), &mut guard), PropOutcome::Fixpoint);
         for d in &state.domains[..9] {
             assert_eq!(d.raw_u64(), 0x1ff);
         }
         assert_eq!(state.domains[9].raw_u64(), 0xffff);
         state.rollback();
         assert_eq!(state.state_digest(), initial);
-        assert!(matches!(propagate_to_fixpoint(&mut state, &cage_graph(44), &mut guard),
+        assert!(matches!(propagate_to_fixpoint(&mut state, &cage_graph(44, true), &mut guard),
             PropOutcome::Conflict { .. }));
     }
 }
