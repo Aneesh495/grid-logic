@@ -2,10 +2,10 @@
 
 use crate::builder::{generate_puzzle, GenerateConfig, GeneratedPuzzle};
 use crate::difficulty::DifficultyBand;
-use gl_core::{hex_encode, ConnectivityPolicy, SymmetryKind, VariantSet, SCHEMA_VERSION};
+use gl_core::{canonical_puzzle_digest, structural_puzzle_digest, hex_encode, ConnectivityPolicy, PuzzleSpec, SymmetryKind, VariantSet, SCHEMA_VERSION};
 use serde::{Deserialize, Serialize};
 use sha2::{Digest, Sha256};
-use std::collections::BTreeMap;
+use std::collections::{BTreeMap, HashSet};
 use std::fs::{self, File};
 use std::io::{BufWriter, Write};
 use std::path::Path;
@@ -39,6 +39,61 @@ pub struct CorpusEntrySummary {
     pub puzzle_hash: String,
 }
 
+/// Counts distinguish exact proof provenance from mathematical puzzle identity.
+#[derive(Debug, Clone, Default, PartialEq, Eq, Serialize, Deserialize)]
+pub struct DiversityCounts {
+    pub records: usize,
+    pub distinct_literal: usize,
+    pub distinct_d4_symbols: usize,
+    pub distinct_proof_hashes: usize,
+}
+
+#[derive(Debug, Clone, Default, PartialEq, Eq, Serialize, Deserialize)]
+pub struct CorpusDiversity {
+    pub total: DiversityCounts,
+    pub by_slice: BTreeMap<String, DiversityCounts>,
+}
+
+#[derive(Default)]
+struct DiversitySet {
+    records: usize,
+    literal: HashSet<String>,
+    orbit: HashSet<String>,
+    proofs: HashSet<String>,
+}
+impl DiversitySet {
+    fn insert(&mut self, literal: &str, orbit: &str, proof: &str) {
+        self.records += 1;
+        self.literal.insert(literal.to_owned());
+        self.orbit.insert(orbit.to_owned());
+        self.proofs.insert(proof.to_owned());
+    }
+    fn counts(&self) -> DiversityCounts {
+        DiversityCounts { records: self.records, distinct_literal: self.literal.len(),
+            distinct_d4_symbols: self.orbit.len(), distinct_proof_hashes: self.proofs.len() }
+    }
+}
+
+/// Accumulate mathematically distinct values from actual retained records.
+/// The D4 key permits symbol relabeling only for nonnumeric constraints.
+#[derive(Default)]
+pub struct DiversityAccumulator {
+    total: DiversitySet,
+    slices: BTreeMap<String, DiversitySet>,
+}
+impl DiversityAccumulator {
+    pub fn observe(&mut self, slice: &str, spec: &PuzzleSpec, proof: &str) {
+        let literal = structural_puzzle_digest(spec);
+        let orbit = canonical_puzzle_digest(spec);
+        self.total.insert(&literal, &orbit, proof);
+        self.slices.entry(slice.to_owned()).or_default().insert(&literal, &orbit, proof);
+    }
+    pub fn report(&self) -> CorpusDiversity {
+        CorpusDiversity { total: self.total.counts(),
+            by_slice: self.slices.iter().map(|(name, set)| (name.clone(), set.counts())).collect() }
+    }
+}
+
 /// Top-level manifest describing a generated corpus.
 #[derive(Debug, Clone, Serialize, Deserialize)]
 pub struct CorpusManifest {
@@ -50,6 +105,8 @@ pub struct CorpusManifest {
     pub dataset_sha256: String,
     pub by_slice: BTreeMap<String, usize>,
     pub by_difficulty: BTreeMap<String, usize>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub diversity: Option<CorpusDiversity>,
 }
 
 /// Default 5,000-puzzle corpus distribution spanning sizes 4x4..=25x25, extended 36x36, and all variants.
@@ -213,6 +270,20 @@ pub fn default_5000_corpus_plan() -> Vec<CorpusSliceSpec> {
     ]
 }
 
+/// Expanded production campaign. The first 5,015 requests and seed positions
+/// remain unchanged; the additional classic 9x9 tranche targets at least 5,000
+/// distinct D4/symbol classes based on the measured historical deficit.
+pub const DIVERSE_FULL_MINIMUM: usize = 5_000;
+pub fn diverse_full_corpus_plan() -> Vec<CorpusSliceSpec> {
+    let mut plan = default_5000_corpus_plan();
+    let mut extra = plan.iter().find(|slice| slice.label == "classic_9x9")
+        .expect("classic 9x9 slice is part of the production plan").clone();
+    extra.label = "classic_9x9_diversity".into();
+    extra.count = 400;
+    plan.push(extra);
+    plan
+}
+
 /// Generates and verifies a complete seeded corpus, writing `corpus.jsonl` and `manifest.json` under `out_dir`.
 pub fn generate_verified_corpus(
     base_seed: u64,
@@ -297,6 +368,7 @@ pub fn generate_verified_corpus(
     let mut by_slice: BTreeMap<String, usize> = BTreeMap::new();
     let mut by_difficulty: BTreeMap<String, usize> = BTreeMap::new();
     let mut total_verified = 0usize;
+    let mut diversity = DiversityAccumulator::default();
 
     #[derive(Serialize)]
     struct JsonlRecord<'a> {
@@ -318,6 +390,7 @@ pub fn generate_verified_corpus(
             continue;
         };
         total_verified += 1;
+        diversity.observe(slice_label, &gp.spec, &gp.uniqueness.cert_hash);
         *by_slice.entry(slice_label.clone()).or_insert(0) += 1;
         *by_difficulty
             .entry(format!("{:?}", gp.difficulty.band))
@@ -353,9 +426,47 @@ pub fn generate_verified_corpus(
         dataset_sha256,
         by_slice,
         by_difficulty,
+        diversity: Some(diversity.report()),
     };
     gl_core::write_atomic_json(&out_dir.join("manifest.json"), &manifest)
         .map_err(|e| e.to_string())?;
 
     Ok(manifest)
+}
+
+
+#[cfg(test)]
+mod diversity_tests {
+    use super::*;
+    use gl_core::{GridDims, PuzzleOrigin};
+
+    #[test]
+    fn historical_plan_is_preserved_and_expanded_profile_is_explicit() {
+        let legacy = default_5000_corpus_plan();
+        let diverse = diverse_full_corpus_plan();
+        assert_eq!(legacy.iter().map(|s| s.count).sum::<usize>(), 5015);
+        assert_eq!(diverse.iter().map(|s| s.count).sum::<usize>(), 5415);
+        assert_eq!(serde_json::to_vec(&legacy).unwrap(),
+            serde_json::to_vec(&diverse[..legacy.len()]).unwrap());
+        assert_eq!(diverse.last().unwrap().label, "classic_9x9_diversity");
+    }
+
+    #[test]
+    fn diversity_counts_do_not_confuse_proof_hashes_with_puzzles() {
+        let mut spec = PuzzleSpec::new_classic(GridDims::rectangular(2, 2));
+        spec.givens[0] = 1;
+        spec.origin = Some(PuzzleOrigin { seed: Some(1), ..Default::default() });
+        let mut renamed = spec.clone();
+        renamed.origin.as_mut().unwrap().seed = Some(2);
+        let mut stats = DiversityAccumulator::default();
+        stats.observe("first", &spec, "proof-one");
+        stats.observe("second", &renamed, "proof-two");
+        let report = stats.report();
+        assert_eq!(report.total.records, 2);
+        assert_eq!(report.total.distinct_literal, 1);
+        assert_eq!(report.total.distinct_d4_symbols, 1);
+        assert_eq!(report.total.distinct_proof_hashes, 2);
+        assert_eq!(report.by_slice["first"].records, 1);
+        assert_eq!(report.by_slice["second"].records, 1);
+    }
 }
