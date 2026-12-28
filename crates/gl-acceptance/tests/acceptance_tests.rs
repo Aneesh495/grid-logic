@@ -187,14 +187,20 @@ fn acceptance_pilot_and_five_semantic_negative_controls_pass() {
 
     // Rehash claims without changing the genuine puzzle proof. The detached
     // verifier must identify the actual workload profile and request provenance.
-    for case in ["wrong_seed", "wrong_manifest_seed", "wrong_slice", "wrong_difficulty_rollup",
-        "missing_difficulty_score", "short_profile"] {
+    for case in ["wrong_seed", "wrong_retry_seed", "wrong_manifest_seed", "wrong_slice", "wrong_difficulty_rollup",
+        "missing_difficulty_score", "zero_difficulty_score", "excessive_tutor_steps", "short_profile"] {
         let mut altered_rows = rows.clone();
         let mut altered_corpus = corpus.clone();
         match case {
             "wrong_seed" => {
                 let seed = altered_rows[0]["seed"].as_u64().unwrap();
                 altered_rows[0]["seed"] = serde_json::json!(seed.wrapping_add(1));
+            },
+            "wrong_retry_seed" => {
+                let seed = altered_corpus.base_seed ^ 0x9e3779b97f4a7c15u64;
+                let existing = altered_rows[0]["seed"].as_u64().unwrap();
+                let alternate = if existing == seed { seed.wrapping_add(0x517cc1b727220a95) } else { seed };
+                altered_rows[0]["seed"] = serde_json::json!(alternate);
             },
             "wrong_manifest_seed" => altered_corpus.base_seed ^= 1,
             "wrong_slice" => {
@@ -210,6 +216,8 @@ fn acceptance_pilot_and_five_semantic_negative_controls_pass() {
             "missing_difficulty_score" => {
                 altered_rows[0].as_object_mut().unwrap().remove("difficulty_score");
             },
+            "zero_difficulty_score" => altered_rows[0]["difficulty_score"] = serde_json::json!(0),
+            "excessive_tutor_steps" => altered_rows[0]["tutor_steps"] = serde_json::json!(601),
             "short_profile" => {
                 let dropped = altered_rows.pop().unwrap();
                 let slice = dropped["slice"].as_str().unwrap();
@@ -238,8 +246,26 @@ fn acceptance_pilot_and_five_semantic_negative_controls_pass() {
             gl_core::write_atomic_json(&dir.join("bundle_manifest.json"), &changed).unwrap();
         }
         let result = verifier::verify_evidence_bundle(&dir, false);
-        assert!(result.as_ref().map(|r| !r.accepted).unwrap_or(true),
-            "rehashing must not hide corpus {case}");
+        match (case, result) {
+            ("missing_difficulty_score", Err(reason)) => {
+                assert!(reason.contains("difficulty_score"), "{case}: {reason}");
+            },
+            (_, Ok(report)) => {
+                assert!(!report.accepted, "rehashing must not hide corpus {case}");
+                let expected = match case {
+                    "wrong_seed" | "wrong_retry_seed" => "inconsistent seed",
+                    "wrong_manifest_seed" => "schema/base seed",
+                    "wrong_slice" => "planned slice",
+                    "wrong_difficulty_rollup" => "difficulty counts",
+                    "zero_difficulty_score" | "excessive_tutor_steps" => "difficulty metric bounds",
+                    "short_profile" => "neither full",
+                    _ => unreachable!(),
+                };
+                assert!(report.errors.iter().any(|e| e.contains(expected)),
+                    "{case}: {:?}", report.errors);
+            },
+            (_, Err(reason)) => panic!("{case}: unexpected verifier error: {reason}"),
+        }
         // Rewrite the original outer manifest first, then the corpus hashes.
         gl_core::write_atomic_json(&dir.join("bundle_manifest.json"), &man).unwrap();
         rewrite_corpus_and_manifest(&dir, &corpus, &rows);

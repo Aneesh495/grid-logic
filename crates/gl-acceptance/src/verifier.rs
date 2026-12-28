@@ -7,7 +7,8 @@ use gl_core::{
     ProofTrace, PuzzleSpec, SolveStats, SolveStatus, SolverBackend, TraceCheckpoint,
     TypedCertificate, UniquenessCertificate, UnsatisfiabilityCertificate, SCHEMA_VERSION,
 };
-use gl_generator::corpus::CorpusManifest;
+use gl_generator::corpus::{default_5000_corpus_plan, CorpusManifest};
+use gl_generator::DifficultyBand;
 use gl_generator::{curated_holdout_fixtures, FixtureExpectation};
 use gl_verifier::{evaluate_holdout_case, CertificateVerifier, DirectChecker, HoldoutExpectedStatus, HoldoutEvidence};
 use serde::{Deserialize, Serialize};
@@ -259,6 +260,29 @@ pub fn verify_evidence_bundle(
         ));
     }
 
+    // Compare the workload against the two actual acceptance profiles rather
+    // than trusting self-consistent declared counts. This does not regenerate
+    // puzzles or certify that the first successful retry was selected.
+    let full_plan = default_5000_corpus_plan();
+    let full_count: usize = full_plan.iter().map(|slice| slice.count).sum();
+    let pilot_count: usize = full_plan.iter().map(|slice| (slice.count / 100).max(1)).sum();
+    let mut expected_rows = Vec::new();
+    if corpus_manifest.total_requested == full_count || corpus_manifest.total_requested == pilot_count {
+        for slice in &full_plan {
+            let count = if corpus_manifest.total_requested == full_count {
+                slice.count
+            } else {
+                (slice.count / 100).max(1)
+            };
+            expected_rows.extend(std::iter::repeat(slice).take(count));
+        }
+    } else {
+        errors.push(format!("corpus denominator {} matches neither full ({full_count}) nor pilot ({pilot_count}) profile", corpus_manifest.total_requested));
+    }
+    if corpus_manifest.schema_version != SCHEMA_VERSION || corpus_manifest.base_seed != manifest.seed {
+        errors.push("corpus schema/base seed differs from the acceptance manifest".into());
+    }
+
     let corpus_file = fs::File::open(bundle_dir.join("corpus/corpus.jsonl"))
         .map_err(|e| format!("failed to open corpus.jsonl: {e}"))?;
     let reader = BufReader::new(corpus_file);
@@ -267,6 +291,7 @@ pub fn verify_evidence_bundle(
     let mut corpus_oracle_replayed = 0usize;
     let mut corpus_structural_only = 0usize;
     let mut observed_slices = BTreeMap::<String, usize>::new();
+    let mut observed_difficulties = BTreeMap::<String, usize>::new();
     let (dataset_hash, _) = sha256_file(&bundle_dir.join("corpus/corpus.jsonl"))?;
     if dataset_hash != corpus_manifest.dataset_sha256 {
         errors.push("corpus dataset digest does not match its manifest".into());
@@ -277,6 +302,10 @@ pub fn verify_evidence_bundle(
         record_version: Option<u32>,
         index: usize,
         slice: String,
+        seed: u64,
+        difficulty: DifficultyBand,
+        difficulty_score: u32,
+        tutor_steps: usize,
         spec: PuzzleSpec,
         solution: Vec<u16>,
         uniqueness_cert_hash: Option<String>,
@@ -291,6 +320,46 @@ pub fn verify_evidence_bundle(
             errors.push(format!("corpus index {} is not expected index {line_no}", row.index));
         }
         *observed_slices.entry(row.slice.clone()).or_insert(0) += 1;
+        *observed_difficulties.entry(format!("{:?}", row.difficulty)).or_insert(0) += 1;
+        if row.difficulty_score < 10 || row.tutor_steps > 600 {
+            errors.push(format!("corpus entry #{} has invalid difficulty metric bounds", row.index));
+        }
+        if let Some(expected) = expected_rows.get(line_no) {
+            let requested_seed = manifest.seed ^ (line_no as u64 + 1).wrapping_mul(0x9e3779b97f4a7c15);
+            let seed_matches = (0..8u64).any(|salt| {
+                row.seed == requested_seed.wrapping_add(salt.wrapping_mul(0x517cc1b727220a95))
+            });
+            let origin_matches = row.spec.origin.as_ref().is_some_and(|origin| {
+                origin.source == "grid-logic-generator"
+                    && origin.license.as_deref() == Some("MIT")
+                    && origin.symmetry == Some(expected.symmetry)
+                    && (1..=12u64).any(|attempt| {
+                        origin.seed == Some(row.seed ^ attempt.wrapping_mul(0x9e3779b97f4a7c15))
+                    })
+            });
+            let layout_matches = match &row.spec.dims.layout {
+                gl_core::RegionLayout::Rectangular { block_rows, block_cols } => {
+                    !expected.variants.jigsaw && *block_rows == expected.block_rows && *block_cols == expected.block_cols
+                }
+                gl_core::RegionLayout::Jigsaw { connectivity, .. } => {
+                    expected.variants.jigsaw && *connectivity == gl_core::ConnectivityPolicy::Orthogonal4
+                }
+            };
+            let expected_size = expected.block_rows * expected.block_cols;
+            let expected_profile = if expected_size > 25 { gl_core::ProfileConfig::extended() }
+                else { gl_core::ProfileConfig::standard() };
+            if row.slice != expected.label || row.spec.dims.size != expected_size
+                || row.spec.variants != expected.variants || !layout_matches
+                || row.spec.profile != expected_profile
+            {
+                errors.push(format!("corpus entry #{} does not match planned slice {}", row.index, expected.label));
+            }
+            if !seed_matches || !origin_matches {
+                errors.push(format!("corpus entry #{} has inconsistent seed or generated origin", row.index));
+            }
+        } else if !expected_rows.is_empty() {
+            errors.push(format!("corpus entry #{} exceeds declared profile", row.index));
+        }
         corpus_records_replayed += 1;
         let direct = DirectChecker::check_solution(&row.spec, &row.solution);
         if !direct.valid {
@@ -341,6 +410,9 @@ pub fn verify_evidence_bundle(
     }
     if observed_slices != corpus_manifest.by_slice {
         errors.push("corpus slice counts differ from manifest".into());
+    }
+    if observed_difficulties != corpus_manifest.by_difficulty {
+        errors.push("corpus difficulty counts differ from manifest".into());
     }
     let corpus_gates: Vec<_> = manifest.gates.iter()
         .filter(|gate| gate.gate_id == "seeded_verified_corpus")
