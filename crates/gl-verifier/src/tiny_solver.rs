@@ -201,7 +201,9 @@ impl TinyOracleSolver {
             {
                 let mut sum = val as u32;
                 let mut empty_rem = 0usize;
-                let mut used = 1u64 << (val - 1);
+                let mut used = if cage.distinct && size <= 64 { 1u64 << (val - 1) } else { 0 };
+                let mut wide_used = if cage.distinct && size > 64 { vec![false; size + 1] } else { Vec::new() };
+                if !wide_used.is_empty() { wide_used[val as usize] = true; }
                 for &oc in &cage.cells {
                     if oc == cell {
                         continue;
@@ -210,11 +212,16 @@ impl TinyOracleSolver {
                     if ov == 0 {
                         empty_rem += 1;
                     } else {
-                        let bit = 1u64 << (ov - 1);
-                        if cage.distinct && used & bit != 0 {
-                            return false;
+                        if cage.distinct {
+                            if size <= 64 {
+                                let bit = 1u64 << (ov - 1);
+                                if used & bit != 0 { return false; }
+                                used |= bit;
+                            } else {
+                                if wide_used[ov as usize] { return false; }
+                                wide_used[ov as usize] = true;
+                            }
                         }
-                        used |= bit;
                         sum += ov as u32;
                     }
                 }
@@ -230,7 +237,8 @@ impl TinyOracleSolver {
                     // largest possible sums are safe bounds (no peer assumptions).
                     let (min_add, max_add) = if cage.distinct {
                         let unused: Vec<u32> = (1..=size as u32)
-                            .filter(|&v| used & (1u64 << (v - 1)) == 0).collect();
+                            .filter(|&v| if size <= 64 { used & (1u64 << (v - 1)) == 0 }
+                                else { !wide_used[v as usize] }).collect();
                         if unused.len() < empty_rem { return false; }
                         (unused.iter().take(empty_rem).sum::<u32>(),
                          unused.iter().rev().take(empty_rem).sum::<u32>())
@@ -334,16 +342,26 @@ impl TinyOracleSolver {
                 let mut cands = Vec::new();
                 // Eliminate peer symbols in one independent pass rather than
                 // visiting every peer once per possible value.
-                let mut mask = (1u64 << size) - 1;
-                for &peer in &index.peers[idx] {
-                    let value = grid[peer];
-                    if value != 0 { mask &= !(1u64 << (value - 1)); }
-                }
-                while mask != 0 {
-                    let v = (mask.trailing_zeros() + 1) as u16;
-                    mask &= mask - 1;
-                    if Self::arithmetic_consistent(spec, index, grid, idx, v) {
-                        cands.push(v);
+                if size <= 64 {
+                    let mut mask = if size == 64 { u64::MAX } else { (1u64 << size) - 1 };
+                    for &peer in &index.peers[idx] {
+                        let value = grid[peer];
+                        if value != 0 { mask &= !(1u64 << (value - 1)); }
+                    }
+                    while mask != 0 {
+                        let v = (mask.trailing_zeros() + 1) as u16;
+                        mask &= mask - 1;
+                        if Self::arithmetic_consistent(spec, index, grid, idx, v) {
+                            cands.push(v);
+                        }
+                    }
+                } else {
+                    // Preserve existing direct semantics for custom alphabets
+                    // wider than one native word.
+                    for v in 1..=(size as u16) {
+                        if Self::is_consistent_cell(spec, index, grid, idx, v) {
+                            cands.push(v);
+                        }
                     }
                 }
                 if cands.is_empty() {

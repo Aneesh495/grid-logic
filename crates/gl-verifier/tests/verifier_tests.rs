@@ -297,3 +297,22 @@ fn dense_large_uniqueness_is_independently_replayed_with_a_bounded_budget() {
         assert!(zero_budget.accepted && !zero_budget.checked_oracle_replay);
     }
 }
+
+
+#[test]
+fn independent_oracle_supports_the_full_extended_64_symbol_alphabet() {
+    let n = 64usize;
+    let mut spec = PuzzleSpec::new_classic(GridDims::rectangular(8, 8));
+    spec.profile = ProfileConfig::extended();
+    for r in 0..n {
+        for c in 0..n {
+            spec.givens[r*n+c] = ((r*8 + r/8 + c) % n + 1) as u16;
+        }
+    }
+    let witness = spec.givens.clone();
+    spec.givens[63] = 0; // symbol 64 occupies the high bit of the native mask
+    spec.ensure_id();
+    let result = TinyOracleSolver::solve(&spec, 2, &[], 4).unwrap();
+    assert!(result.exhaustive);
+    assert_eq!(result.solutions, vec![witness]);
+}
