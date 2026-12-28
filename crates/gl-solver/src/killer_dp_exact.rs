@@ -224,3 +224,129 @@ fn propagate_arrow_dp_exact(
     }
     Ok(changed)
 }
+
+
+/// Exact projections for a distinct sum over alphabets of at most sixteen symbols.
+/// A prefix is determined by its used-symbol set: its length and accumulated sum
+/// do not depend on the order used to reach that set. Each subset is expanded at
+/// most once. Feasible outgoing edges record all supported cell values without
+/// enumerating every permutation. The caller selects the bounded alphabet.
+pub(crate) fn distinct_sum_support(
+    domains: &[CandidateSet],
+    target: u32,
+    size: usize,
+) -> Option<Vec<CandidateSet>> {
+    if size > 16 || domains.len() > size || domains.iter().any(CandidateSet::is_empty) {
+        return None;
+    }
+    let mut support = vec![CandidateSet::empty(size); domains.len()];
+    let mut memo = vec![-1i8; 1usize << size];
+    let mut suffix_min = vec![0u32; domains.len() + 1];
+    let mut suffix_max = vec![0u32; domains.len() + 1];
+    for i in (0..domains.len()).rev() {
+        suffix_min[i] = suffix_min[i + 1] + u32::from(domains[i].first()?);
+        suffix_max[i] = suffix_max[i + 1] + u32::from(domains[i].last()?);
+    }
+    struct Search<'a> {
+        domains: &'a [CandidateSet],
+        min: &'a [u32],
+        max: &'a [u32],
+        memo: &'a mut [i8],
+        support: &'a mut [CandidateSet],
+    }
+    impl Search<'_> {
+        fn visit(&mut self, mask: usize, remaining: u32) -> bool {
+            if self.memo[mask] >= 0 {
+                return self.memo[mask] == 1;
+            }
+            let i = mask.count_ones() as usize;
+            if remaining < self.min[i] || remaining > self.max[i] {
+                self.memo[mask] = 0;
+                return false;
+            }
+            if i == self.domains.len() {
+                let feasible = remaining == 0;
+                self.memo[mask] = i8::from(feasible);
+                return feasible;
+            }
+            let mut feasible = false;
+            let mut unused = self.domains[i].raw_u64() as usize & !mask;
+            while unused != 0 {
+                let index = unused.trailing_zeros() as usize;
+                let bit = 1usize << index;
+                unused &= unused - 1;
+                let value = (index + 1) as u32;
+                if let Some(next) = remaining.checked_sub(value) {
+                    if self.visit(mask | bit, next) {
+                        self.support[i].insert(value as u16);
+                        feasible = true;
+                    }
+                }
+            }
+            self.memo[mask] = i8::from(feasible);
+            feasible
+        }
+    }
+    let feasible = Search {
+        domains,
+        min: &suffix_min,
+        max: &suffix_max,
+        memo: &mut memo,
+        support: &mut support,
+    }
+    .visit(0, target);
+    feasible.then_some(support)
+}
+
+#[cfg(test)]
+mod distinct_support_tests {
+    use super::*;
+
+    #[test]
+    fn exact_distinct_cage_support_matches_literal_assignments() {
+        for a in 1u64..8 {
+            for b in 1u64..8 {
+                for c in 1u64..8 {
+                    let domains = [a, b, c].map(|mask| {
+                        let mut d = CandidateSet::empty(3);
+                        d.set_raw_u64(mask);
+                        d
+                    });
+                    for target in 0..=9 {
+                        let mut literal = vec![CandidateSet::empty(3); 3];
+                        let mut any = false;
+                        for x in domains[0].iter() {
+                            for y in domains[1].iter() {
+                                for z in domains[2].iter() {
+                                    if x != y && y != z && x != z
+                                        && u32::from(x + y + z) == target
+                                    {
+                                        any = true;
+                                        for (i, value) in [x, y, z].into_iter().enumerate() {
+                                            literal[i].insert(value);
+                                        }
+                                    }
+                                }
+                            }
+                        }
+                        assert_eq!(distinct_sum_support(&domains, target, 3), any.then_some(literal),
+                            "masks {a}/{b}/{c}, sum {target}");
+                    }
+                }
+            }
+        }
+    }
+
+    #[test]
+    fn long_distinct_cage_uses_subset_support_not_factorial_search() {
+        let domains = vec![CandidateSet::full(16); 9];
+        let support = distinct_sum_support(&domains, 45, 16).unwrap();
+        assert!(support.iter().all(|d| d.raw_u64() == 0x1ff));
+        assert!(distinct_sum_support(&domains, 44, 16).is_none());
+        let mut impossible = domains;
+        for d in &mut impossible[..3] {
+            d.set_raw_u64(3);
+        }
+        assert!(distinct_sum_support(&impossible, 45, 16).is_none());
+    }
+}

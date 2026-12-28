@@ -246,6 +246,18 @@ fn propagate_killer(
         return Ok(false);
     }
 
+    // Exact support via used-symbol subsets, including cages longer than eight cells.
+    if distinct && size <= 16 {
+        let domains: Vec<CandidateSet> = cells.iter().map(|&c| state.domains[c].clone()).collect();
+        let allowed = crate::killer_dp_exact::distinct_sum_support(&domains, target, size)
+            .ok_or(Some(cells[0]))?;
+        let mut changed = false;
+        for (i, &c) in cells.iter().enumerate() {
+            changed |= state.restrict_to(c, &allowed[i]).map_err(|_| Some(c))?;
+        }
+        return Ok(changed);
+    }
+
     // Exact backtracking feasibility union for small/medium cages (standard profile)
     if cells.len() <= 8 && size <= 25 {
         let k = cells.len();
@@ -506,4 +518,49 @@ fn propagate_arrow(
     }
 
     Ok(changed)
+}
+
+
+#[cfg(test)]
+mod exact_cage_integration {
+    use super::*;
+    use gl_core::{CancellationToken, CellMembership, SolverBudget};
+
+    fn cage_graph(target: u32) -> RuleGraph {
+        let cells: Vec<usize> = (0..9).collect();
+        let mut membership = vec![CellMembership::default(); 16 * 16];
+        for &cell in &cells {
+            membership[cell].killer_indices.push(0);
+        }
+        RuleGraph {
+            size: 16,
+            cell_count: 256,
+            houses: Vec::new(),
+            inequality_edges: Vec::new(),
+            arithmetic_constraints: vec![ArithmeticConstraint::KillerSum {
+                id: "long".into(),
+                cells,
+                target,
+                distinct: true,
+            }],
+            cell_membership: membership,
+        }
+    }
+
+    #[test]
+    fn production_fixpoint_prunes_long_distinct_cage_and_rolls_back() {
+        let mut state = TrailState::new(16);
+        let initial = state.state_digest();
+        state.push_level();
+        let mut guard = BudgetGuard::new(SolverBudget::default(), CancellationToken::new());
+        assert_eq!(propagate_to_fixpoint(&mut state, &cage_graph(45), &mut guard), PropOutcome::Fixpoint);
+        for d in &state.domains[..9] {
+            assert_eq!(d.raw_u64(), 0x1ff);
+        }
+        assert_eq!(state.domains[9].raw_u64(), 0xffff);
+        state.rollback();
+        assert_eq!(state.state_digest(), initial);
+        assert!(matches!(propagate_to_fixpoint(&mut state, &cage_graph(44), &mut guard),
+            PropOutcome::Conflict { .. }));
+    }
 }
