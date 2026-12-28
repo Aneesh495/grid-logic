@@ -45,6 +45,53 @@ fn acceptance_pilot_and_five_semantic_negative_controls_pass() {
         .iter()
         .all(|nc| nc.rejected_as_expected));
 
+    // The detached verifier must reconcile the actual curated fixture set,
+    // disposition, and recorded replay result even with fresh integrity hashes.
+    let name = "holdout_results.json";
+    let original_holdouts: Vec<gl_acceptance::bundle::HoldoutArtifactItem> =
+        gl_core::read_verified_json(&dir.join(name)).unwrap();
+    assert_eq!(original_holdouts.len(), gl_generator::curated_holdout_fixtures().len());
+    assert_eq!(report.holdouts_replayed, original_holdouts.len());
+    for case in ["wrong_status", "missing_row", "duplicate_row", "wrong_id", "wrong_record", "existence_only", "wrong_rollup"] {
+        let mut rows = original_holdouts.clone();
+        match case {
+            "wrong_status" => rows[0].status = gl_core::SolveStatus::Multiple,
+            "missing_row" => { rows.pop(); },
+            "duplicate_row" => { rows.push(rows[0].clone()); },
+            "wrong_id" => rows[0].id = "substituted_fixture".into(),
+            "wrong_record" => rows[0].check_record.case_id = "other_fixture".into(),
+            "existence_only" => {
+                let unique = rows[0].certificates.iter().find_map(|c| match c {
+                    gl_core::TypedCertificate::Uniqueness(u) => Some(u.clone()),
+                    _ => None,
+                }).unwrap();
+                rows[0].certificates = vec![gl_core::TypedCertificate::Existence(
+                    gl_core::ExistenceCertificate::new(rows[0].spec.content_hash(),
+                        gl_core::SolverBackend::External, unique.solution, gl_core::SolveStats::default()))];
+            },
+            "wrong_rollup" => {},
+            _ => unreachable!(),
+        }
+        gl_core::write_atomic_json(&dir.join(name), &rows).unwrap();
+        let mut changed = man.clone();
+        let entry = changed.files.iter_mut().find(|f| f.relative_path == name).unwrap();
+        let (hash, bytes) = gl_acceptance::bundle::sha256_file(&dir.join(name)).unwrap();
+        entry.sha256 = hash;
+        entry.bytes = bytes;
+        if case == "wrong_rollup" {
+            let gate = changed.gates.iter_mut().find(|g| g.gate_id == "holdout_oracle_match").unwrap();
+            gate.attempted -= 1;
+            gate.completed -= 1;
+            gate.passed -= 1;
+        }
+        gl_core::write_atomic_json(&dir.join("bundle_manifest.json"), &changed).unwrap();
+        let altered = verifier::verify_evidence_bundle(&dir, false).unwrap();
+        assert!(!altered.accepted, "rehash must not hide {case}");
+        assert!(altered.errors.iter().any(|e| e.contains("holdout")), "{case}: {:?}", altered.errors);
+    }
+    gl_core::write_atomic_json(&dir.join(name), &original_holdouts).unwrap();
+    gl_core::write_atomic_json(&dir.join("bundle_manifest.json"), &man).unwrap();
+
     let summary: gl_acceptance::bundle::CrossCheckSummary =
         gl_core::read_verified_json(&dir.join("crosscheck_summary.json")).unwrap();
     assert_eq!(summary.total_attempted, 10_002);
