@@ -43,6 +43,13 @@ pub fn format_acceptance_markdown(
         verification.corpus_oracle_replayed,
         verification.corpus_structural_only
     );
+    if !verification.corpus_profile.is_empty() {
+        let counts = &verification.corpus_diversity.total;
+        let _ = writeln!(out,
+            "- Corpus profile: `{}`; `{}` distinct literal puzzles, `{}` D4/symbol classes, `{}` distinct proof hashes",
+            verification.corpus_profile, counts.distinct_literal, counts.distinct_d4_symbols,
+            counts.distinct_proof_hashes);
+    }
     let _ = writeln!(out);
     let _ = writeln!(out, "### Gate Rollup");
     let _ = writeln!(out);
@@ -143,6 +150,13 @@ mod tests {
             corpus_certificates_verified: 50,
             corpus_oracle_replayed: 35,
             corpus_structural_only: 15,
+            corpus_profile: "pilot".into(),
+            corpus_diversity: gl_generator::corpus::CorpusDiversity {
+                total: gl_generator::corpus::DiversityCounts {
+                    records: 50, distinct_literal: 48, distinct_d4_symbols: 40, distinct_proof_hashes: 50,
+                },
+                by_slice: Default::default(),
+            },
             negative_controls: Vec::new(),
             errors: Vec::new(),
         };
@@ -150,6 +164,7 @@ mod tests {
         assert!(md.contains("ACCEPTED"));
         assert!(md.contains("`7` independent exhaustive replays, `2` distinct-witness checks, `2` structural-only checks, `1` bounded reports"));
         assert!(md.contains("`35` independent oracle replays, `15` structural-only checks"));
+        assert!(md.contains("`48` distinct literal puzzles, `40` D4/symbol classes, `50` distinct proof hashes"));
         assert!(md.contains("variant_semantics_and_validation"));
         let csv = format_acceptance_csv(&manifest);
         assert!(csv.contains("gate_id,attempted"));
