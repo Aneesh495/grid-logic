@@ -36,6 +36,8 @@ make acceptance
 make verify
 ```
 
+The `Full acceptance evidence` Actions workflow runs the full 5,015-row seeded campaign when its gate definition changes, or when explicitly dispatched. Its successful artifact contains the original corpus and retained certificates, the Linux verifier, exact source commit/tree, checksum, and an independently relocated replay report. A green pilot is not a full campaign: the report distinguishes oracle replay from structural-only verification. A workflow definition or a pending/failed run is not acceptance evidence.
+
 ## Documentation and Evidence Map
 - Architecture & Specification: [docs/architecture.md](docs/architecture.md), [docs/domain-specification.md](docs/domain-specification.md)
 - Architectural Decision Records: `docs/adr/ADR-0001` through `ADR-0012`
