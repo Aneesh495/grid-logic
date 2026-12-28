@@ -117,7 +117,7 @@ pub(crate) fn propagate_nondistinct_sum_dp(
     Ok(changed)
 }
 
-fn propagate_arrow_dp_exact(
+pub(crate) fn propagate_arrow_dp_exact(
     state: &mut TrailState,
     bulb_cells: &[usize],
     shaft_cells: &[usize],

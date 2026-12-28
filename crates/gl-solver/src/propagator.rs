@@ -412,6 +412,16 @@ fn propagate_arrow(
     base_size_pill: bool,
     size: usize,
 ) -> Result<bool, Option<usize>> {
+    // Exact reachable sums are safe when every possible shaft total fits the bitset.
+    if (1..=2).contains(&bulb_cells.len())
+        && !shaft_cells.is_empty()
+        && shaft_cells.len().checked_mul(size).is_some_and(|max| max <= 127)
+    {
+        return crate::killer_dp_exact::propagate_arrow_dp_exact(
+            state, bulb_cells, shaft_cells, base_size_pill, size,
+        );
+    }
+
     let radix = if base_size_pill || size > 9 {
         size as u32
     } else {
