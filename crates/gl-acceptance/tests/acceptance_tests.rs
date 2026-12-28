@@ -185,6 +185,66 @@ fn acceptance_pilot_and_five_semantic_negative_controls_pass() {
     assert!(rows.iter().all(|row| row["record_version"] == 2
         && row["uniqueness_certificate"]["cert_hash"] == row["uniqueness_cert_hash"]));
 
+    // Rehash claims without changing the genuine puzzle proof. The detached
+    // verifier must identify the actual workload profile and request provenance.
+    for case in ["wrong_seed", "wrong_manifest_seed", "wrong_slice", "wrong_difficulty_rollup",
+        "missing_difficulty_score", "short_profile"] {
+        let mut altered_rows = rows.clone();
+        let mut altered_corpus = corpus.clone();
+        match case {
+            "wrong_seed" => {
+                let seed = altered_rows[0]["seed"].as_u64().unwrap();
+                altered_rows[0]["seed"] = serde_json::json!(seed.wrapping_add(1));
+            },
+            "wrong_manifest_seed" => altered_corpus.base_seed ^= 1,
+            "wrong_slice" => {
+                let old = altered_rows[0]["slice"].as_str().unwrap().to_string();
+                let next = "classic_6x6";
+                altered_rows[0]["slice"] = serde_json::json!(next);
+                *altered_corpus.by_slice.get_mut(&old).unwrap() -= 1;
+                *altered_corpus.by_slice.get_mut(next).unwrap() += 1;
+            },
+            "wrong_difficulty_rollup" => {
+                *altered_corpus.by_difficulty.values_mut().next().unwrap() += 1;
+            },
+            "missing_difficulty_score" => {
+                altered_rows[0].as_object_mut().unwrap().remove("difficulty_score");
+            },
+            "short_profile" => {
+                let dropped = altered_rows.pop().unwrap();
+                let slice = dropped["slice"].as_str().unwrap();
+                let count = altered_corpus.by_slice.get_mut(slice).unwrap();
+                *count -= 1;
+                if *count == 0 { altered_corpus.by_slice.remove(slice); }
+                let band = dropped["difficulty"].as_str().unwrap();
+                let mut chars = band.chars();
+                let key = chars.next().unwrap().to_uppercase().collect::<String>() + chars.as_str();
+                let count = altered_corpus.by_difficulty.get_mut(&key).unwrap();
+                *count -= 1;
+                if *count == 0 { altered_corpus.by_difficulty.remove(&key); }
+                altered_corpus.total_requested -= 1;
+                altered_corpus.total_verified -= 1;
+            },
+            _ => unreachable!(),
+        }
+        rewrite_corpus_and_manifest(&dir, &altered_corpus, &altered_rows);
+        if case == "short_profile" {
+            let mut changed: gl_acceptance::bundle::BundleManifest =
+                gl_core::read_verified_json(&dir.join("bundle_manifest.json")).unwrap();
+            let gate = changed.gates.iter_mut().find(|g| g.gate_id == "seeded_verified_corpus").unwrap();
+            gate.attempted -= 1;
+            gate.completed -= 1;
+            gate.passed -= 1;
+            gl_core::write_atomic_json(&dir.join("bundle_manifest.json"), &changed).unwrap();
+        }
+        let result = verifier::verify_evidence_bundle(&dir, false);
+        assert!(result.as_ref().map(|r| !r.accepted).unwrap_or(true),
+            "rehashing must not hide corpus {case}");
+        // Rewrite the original outer manifest first, then the corpus hashes.
+        gl_core::write_atomic_json(&dir.join("bundle_manifest.json"), &man).unwrap();
+        rewrite_corpus_and_manifest(&dir, &corpus, &rows);
+    }
+
     // Recompute file hashes rather than rely on the outer integrity check.
     let mut forged = rows[0].clone();
     forged["uniqueness_cert_hash"] = serde_json::Value::String("wrong-proof-hash".into());
