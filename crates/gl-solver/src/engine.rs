@@ -98,7 +98,7 @@ impl SolverEngine {
         let (solutions, exhaustive, termination, trace) =
             Self::run_backend(spec, &graph, backend, limit, &[], true, &mut guard);
 
-        let stats = SolveStats {
+        let mut stats = SolveStats {
             backend: Some(backend),
             elapsed_ms: guard.elapsed_ms(),
             nodes: guard.nodes,
@@ -148,17 +148,27 @@ impl SolverEngine {
                 )));
 
                 // Run an explicit blocked-solution proof search confirming no alternative exists
-                let mut blocked_guard = BudgetGuard::new(budget, CancellationToken::new());
-                let (alt_sols, alt_exh, _, blocked_trace) = Self::run_backend(
+                // The caller owns one cancellation token and one resource budget
+                // for this request, including the explicit proof search.
+                let (alt_sols, alt_exh, alt_reason, blocked_trace) = Self::run_backend(
                     spec,
                     &graph,
                     backend,
                     1,
                     std::slice::from_ref(&sol),
                     true,
-                    &mut blocked_guard,
+                    &mut guard,
                 );
-                if alt_exh && alt_sols.is_empty() {
+                stats = SolveStats {
+                    backend: Some(backend),
+                    elapsed_ms: guard.elapsed_ms(),
+                    nodes: guard.nodes,
+                    conflicts: guard.conflicts,
+                    propagations: guard.propagations,
+                    peak_estimated_bytes: guard.peak_estimated_bytes,
+                    termination: Some(alt_reason),
+                };
+                if alt_exh && alt_sols.is_empty() && alt_reason == TerminationReason::Completed {
                     let mut u_cert = UniquenessCertificate {
                         schema_version: SCHEMA_VERSION.to_string(),
                         puzzle_hash: puzzle_hash.clone(),
@@ -186,8 +196,43 @@ impl SolverEngine {
                     c_cert.cert_hash = c_cert.compute_hash();
                     certificates.push(TypedCertificate::Count(c_cert));
                     SolveStatus::Unique
-                } else {
+                } else if let Some(alternative) = alt_sols.into_iter().find(|other| other != &sol) {
+                    // A real alternative establishes non-uniqueness, regardless
+                    // of whether the blocked search exhausted its space.
+                    let mut count = CountCertificate {
+                        schema_version: SCHEMA_VERSION.to_string(),
+                        puzzle_hash,
+                        backend,
+                        limit,
+                        count: 2,
+                        exhaustive: false,
+                        witnesses: vec![sol, alternative],
+                        exhaustion_trace: None,
+                        stats: stats.clone(),
+                        cert_hash: String::new(),
+                    };
+                    count.cert_hash = count.compute_hash();
+                    certificates.push(TypedCertificate::Count(count));
                     SolveStatus::Multiple
+                } else {
+                    // No alternative was found, but that is not a proof that
+                    // none exists. Retain the existing witness and exact stop.
+                    certificates.push(TypedCertificate::Unresolved(UnresolvedReport {
+                        schema_version: SCHEMA_VERSION.to_string(),
+                        puzzle_hash,
+                        reason: alt_reason,
+                        partial_witnesses: vec![sol],
+                        stats: stats.clone(),
+                        message: format!(
+                            "blocked proof did not establish uniqueness: {:?} ({} total nodes, {} ms)",
+                            alt_reason, stats.nodes, stats.elapsed_ms
+                        ),
+                    }));
+                    if alt_reason == TerminationReason::Cancelled {
+                        SolveStatus::Cancelled
+                    } else {
+                        SolveStatus::BudgetExceeded
+                    }
                 }
             }
             (n, _, _) if n == 1 && limit == 1 => {

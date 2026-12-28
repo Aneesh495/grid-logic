@@ -366,3 +366,47 @@ fn independent_agreement_requires_distinct_actual_decisive_backends() {
     assert!(report.agreed);
     assert!(!report.independently_agreed());
 }
+
+#[test]
+fn blocked_uniqueness_search_shares_the_request_node_budget() {
+    let mut spec = PuzzleSpec::new_classic(GridDims::rectangular(2, 2));
+    spec.givens = vec![1,2,3,4, 3,4,1,2, 2,1,4,3, 4,3,2,1];
+    let graph = RuleGraph::from_spec(&spec);
+    let budget = SolverBudget {
+        max_nodes: Some(20), max_conflicts: None, max_time_ms: None,
+        max_solutions: 2, memory_cap_bytes: None,
+    };
+    // Directly measure the actual two backend stages against a single guard.
+    let mut guard = BudgetGuard::new(budget, CancellationToken::new());
+    let (mut dlx, _) = DlxSolver::build(&spec, &graph).unwrap();
+    let primary = dlx.search(2, &[], true, &mut guard);
+    assert!(primary.exhaustive);
+    assert_eq!(primary.solutions, vec![spec.givens.clone()]);
+    assert_eq!(guard.nodes, 17);
+    let (mut blocked, _) = DlxSolver::build(&spec, &graph).unwrap();
+    let second = blocked.search(1, &primary.solutions, true, &mut guard);
+    assert_eq!(second.termination, TerminationReason::BudgetNodesExceeded);
+    assert!(!second.exhaustive && second.solutions.is_empty());
+    assert_eq!(guard.nodes, 20);
+
+    let response = SolverEngine::solve_and_prove_uniqueness(
+        &spec, SolverStrategy::Dlx, budget, CancellationToken::new());
+    assert_eq!(response.status, SolveStatus::BudgetExceeded,
+        "blocked proof cannot renew the request's node budget");
+    assert_eq!(response.stats.nodes, guard.nodes);
+    assert_eq!(response.stats.termination, Some(TerminationReason::BudgetNodesExceeded));
+    assert!(response.certificates.iter().any(|c| matches!(
+        c, TypedCertificate::Existence(e) if e.solution == spec.givens)));
+    assert!(response.certificates.iter().any(|c| matches!(
+        c, TypedCertificate::Unresolved(r)
+            if r.reason == TerminationReason::BudgetNodesExceeded && r.partial_witnesses == primary.solutions)));
+    assert!(!response.certificates.iter().any(|c| matches!(c, TypedCertificate::Uniqueness(_))));
+
+    let generous = SolverBudget { max_nodes: Some(100), ..budget };
+    let solved = SolverEngine::solve_and_prove_uniqueness(
+        &spec, SolverStrategy::Dlx, generous, CancellationToken::new());
+    assert_eq!(solved.status, SolveStatus::Unique);
+    assert_eq!(solved.stats.nodes, 34, "both 17-node searches must appear in telemetry");
+    assert!(solved.certificates.iter().any(|c| matches!(
+        c, TypedCertificate::Uniqueness(u) if u.solution == spec.givens && u.stats.nodes == 34)));
+}
