@@ -65,6 +65,28 @@ pub struct NegativeControlOutcome {
     pub verifier_reason: String,
 }
 
+// The current diverse-full release gate must preserve its achieved complete
+// independent replay. Older legacy and pilot bundles retain their explicitly
+// reported structural-only status; they are not interchangeable with this gate.
+fn full_corpus_replay_failure(
+    profile: &str,
+    expected: usize,
+    seen: usize,
+    certificates: usize,
+    oracle: usize,
+    structural: usize,
+) -> Option<String> {
+    if profile == "diverse-full"
+        && (seen != expected || certificates != expected || oracle != expected || structural != 0)
+    {
+        Some(format!(
+            "diverse full corpus requires {expected} independent oracle replays; observed {oracle} oracle, {structural} structural-only, {certificates} certificates and {seen} rows"
+        ))
+    } else {
+        None
+    }
+}
+
 /// Strictly verifies an existing evidence bundle WITHOUT executing the generator workload,
 /// plus runs 5 semantic negative controls where hashes are recomputed on tampered claims.
 pub fn verify_evidence_bundle(
@@ -273,7 +295,7 @@ pub fn verify_evidence_bundle(
         ));
     }
 
-    // Compare the workload against the two actual acceptance profiles rather
+    // Compare the workload against the actual acceptance profiles rather
     // than trusting self-consistent declared counts. This does not regenerate
     // puzzles or certify that the first successful retry was selected.
     let full_plan = default_5000_corpus_plan();
@@ -423,6 +445,12 @@ pub fn verify_evidence_bundle(
                 coverage.structural_only += 1;
             }
         }
+    }
+    if let Some(error) = full_corpus_replay_failure(
+        corpus_profile, diverse_count, corpus_records_replayed, corpus_certificates_verified,
+        corpus_oracle_replayed, corpus_structural_only,
+    ) {
+        errors.push(error);
     }
     if corpus_certificates_verified != corpus_records_replayed {
         errors.push("corpus retained uniqueness certificate denominator differs from row count".into());
@@ -767,4 +795,34 @@ fn execute_semantic_negative_controls(
 
     let _ = fs::remove_dir_all(&stage_root);
     Ok(outcomes)
+}
+
+#[cfg(test)]
+mod corpus_replay_gate_tests {
+    use super::*;
+
+    #[test]
+    fn full_release_requires_every_independent_replay() {
+        let expected: usize = diverse_full_corpus_plan().iter().map(|s| s.count).sum();
+        assert_eq!(expected, 5415);
+        assert!(full_corpus_replay_failure("diverse-full", expected, expected, expected, expected, 0).is_none());
+
+        // Previously accepted milestone: 5,273 exhaustive and 142 structural-only.
+        for (seen, certificates, oracle, structural) in [
+            (5415, 5415, 5273, 142),
+            (5415, 5415, 5414, 1),
+            (5414, 5414, 5414, 0),
+            (5415, 5414, 5415, 0),
+            (5415, 5415, 5415, 1),
+            (5416, 5416, 5416, 0),
+        ] {
+            let error = full_corpus_replay_failure(
+                "diverse-full", expected, seen, certificates, oracle, structural
+            ).expect("regressed full evidence must be rejected");
+            assert!(error.contains("requires 5415 independent oracle replays"));
+        }
+        // Historical profiles remain readable with explicit evidence categories.
+        assert!(full_corpus_replay_failure("legacy-full", expected, 5015, 5015, 5000, 15).is_none());
+        assert!(full_corpus_replay_failure("pilot", expected, 50, 50, 49, 1).is_none());
+    }
 }
