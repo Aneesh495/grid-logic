@@ -27,7 +27,7 @@ jobs:
       - uses: Swatinem/rust-cache@v2
       - uses: actions/setup-node@v4
         with:
-          node-version: "20"
+          node-version: "22"
           cache: npm
           cache-dependency-path: web/package-lock.json
 
@@ -40,31 +40,11 @@ jobs:
 
       - name: Build release binaries and run acceptance pilot
         run: |
-          cargo build --release --workspace
-          cargo test --release -p gl-acceptance
+          cargo build --locked --release --workspace
+          cargo test --locked --release -p gl-acceptance
 
-      - name: Run integrated demo, benchmarks, and release acceptance verification
-        run: |
-          ./target/release/grid-logic demo --out evidence/release-demo
-          ./target/release/grid-logic bench --out evidence/release-bench
-          ./target/release/gl-acceptance run --out evidence/release-acceptance --seed 20261212 > evidence/release-acceptance-manifest.json
-          ./target/release/gl-acceptance verify --bundle evidence/release-acceptance > evidence/release-acceptance-verify.json
-
-      - name: Package release tarball and SHA-256 digest
-        shell: bash
-        run: |
-          STAGE="dist/${{ github.ref_name }}-${{ matrix.target }}"
-          mkdir -p "$STAGE/web" "$STAGE/evidence"
-          cp target/release/grid-logic "$STAGE/"
-          cp target/release/gl-acceptance "$STAGE/"
-          cp -r web/dist "$STAGE/web/dist"
-          cp README.md LICENSE "$STAGE/"
-          cp -r evidence/release-demo "$STAGE/evidence/demo"
-          cp -r evidence/release-bench "$STAGE/evidence/bench"
-          cp evidence/release-acceptance-manifest.json "$STAGE/evidence/"
-          cp evidence/release-acceptance-verify.json "$STAGE/evidence/"
-          tar -czf "dist/${{ matrix.archive }}" -C "$STAGE" .
-          (cd dist && (sha256sum "${{ matrix.archive }}" || shasum -a 256 "${{ matrix.archive }}") > "${{ matrix.archive }}.sha256")
+      - name: Repack and independently exercise installed release
+        run: bash scripts/package-release.sh dist grid-logic-${{ github.ref_name }}-linux-x86_64
 
       - uses: actions/upload-artifact@v4
         with:
@@ -99,7 +79,8 @@ jobs:
 
           ### Included Assets
           - Prebuilt `grid-logic` and `gl-acceptance` release binaries paired with the built `web/dist` static bundle for `linux-x86_64`.
-          - Verified demo and benchmark outputs captured during the release build.
+          - Verified demo, benchmark and retained full corpus evidence with independent replay from the installed binary archive.
+          - Exact source archive and source commit/tree bindings; browser and API exercised from the relocated runtime.
           - Combined `SHA256SUMS.txt` checksum manifest for integrity verification.
           EOF
 

@@ -1,0 +1,54 @@
+name: Release package preflight
+
+on:
+  pull_request:
+    paths:
+      - ".github/workflows/release.yml"
+      - ".github/workflows/release-package-check.yml"
+      - "scripts/package-release.sh"
+      - "web/browser/paste-import.browser.mjs"
+  push:
+    branches: [main]
+    paths:
+      - ".github/workflows/release.yml"
+      - ".github/workflows/release-package-check.yml"
+      - "scripts/package-release.sh"
+      - "web/browser/paste-import.browser.mjs"
+
+permissions:
+  contents: read
+
+jobs:
+  package:
+    name: Exact source and relocated Linux release package
+    runs-on: ubuntu-latest
+    timeout-minutes: 35
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ github.event.pull_request.head.sha || github.sha }}
+          persist-credentials: false
+      - uses: dtolnay/rust-toolchain@stable
+      - uses: Swatinem/rust-cache@v2
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+          cache: npm
+          cache-dependency-path: web/package-lock.json
+      - name: Build locked native and frontend outputs
+        run: |
+          cargo build --locked --release --workspace
+          cd web
+          npm ci
+          npm run build
+          npm test -- --run
+      - name: Repack and independently exercise installed release
+        run: bash scripts/package-release.sh dist grid-logic-preview-linux-x86_64
+      - uses: actions/upload-artifact@v4
+        with:
+          name: verified-release-package-${{ github.event.pull_request.head.sha || github.sha }}
+          path: |
+            dist/*.tar.gz
+            dist/*.sha256
+          if-no-files-found: error
+          retention-days: 14
