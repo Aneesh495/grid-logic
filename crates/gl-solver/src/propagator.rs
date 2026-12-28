@@ -741,4 +741,49 @@ mod exact_arrow_integration {
         assert_eq!(propagate_killer(&mut state, &cells, 129, false, 16), Ok(false));
     }
 
+    #[test]
+    fn wide_arrow_matches_literal_pairs_across_word_boundary() {
+        let shaft: Vec<usize> = (20..29).collect();
+        for a in 1u64..8 {
+            for b in 1u64..8 {
+                for c in 1u64..8 {
+                    let mut state = TrailState::new(16);
+                    state.domains[0].set_raw_u64((1 << 6) | (1 << 7));
+                    state.domains[1].set_raw_u64(0xffff);
+                    for &cell in &shaft {
+                        state.domains[cell].set_raw_u64(1 << 13); // fixed 14
+                    }
+                    for (i, mask) in [a, b, c].into_iter().enumerate() {
+                        state.domains[shaft[i]].set_raw_u64(mask << 12);
+                    }
+                    let mut support = [0u64; 5];
+                    let mut any = false;
+                    for h in state.domains[0].iter() {
+                        for l in state.domains[1].iter() {
+                            for x in state.domains[shaft[0]].iter() {
+                                for y in state.domains[shaft[1]].iter() {
+                                    for z in state.domains[shaft[2]].iter() {
+                                        if h * 16 + l == 84 + x + y + z {
+                                            any = true;
+                                            for (i, v) in [h, l, x, y, z].into_iter().enumerate() {
+                                                support[i] |= 1u64 << (v - 1);
+                                            }
+                                        }
+                                    }
+                                }
+                            }
+                        }
+                    }
+                    let result = propagate_arrow(&mut state, &[0, 1], &shaft, true, 16);
+                    assert_eq!(result.is_ok(), any);
+                    if any {
+                        for (cell, mask) in [0, 1, shaft[0], shaft[1], shaft[2]].into_iter().zip(support) {
+                            assert_eq!(state.domains[cell].raw_u64(), mask);
+                        }
+                    }
+                }
+            }
+        }
+    }
+
 }
