@@ -1,4 +1,4 @@
-SHELL := /bin/zsh
+SHELL := /bin/sh
 CARGO ?= cargo
 NPM ?= npm
 DOT ?= dot

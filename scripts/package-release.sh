@@ -18,6 +18,10 @@ git diff --cached --quiet
 source_sha=$(git rev-parse HEAD)
 source_tree=$(git rev-parse 'HEAD^{tree}')
 epoch=$(git show -s --format=%ct HEAD)
+version=$(python3 -c 'import tomllib; print(tomllib.load(open("Cargo.toml", "rb"))["workspace"]["package"]["version"])')
+case "$stem" in
+  grid-logic-v*) test "$stem" = "grid-logic-v$version-linux-x86_64" ;;
+esac
 tmp=$(mktemp -d)
 server_pid=
 cleanup() {
@@ -78,6 +82,31 @@ cmp "$archive" "$tmp/second.tar.gz"
 git archive --format=tar HEAD | gzip -n > "$out/$stem-source.tar.gz"
 git archive --format=tar HEAD | gzip -n > "$tmp/source-second.tar.gz"
 cmp "$out/$stem-source.tar.gz" "$tmp/source-second.tar.gz"
+mkdir "$tmp/source-extracted"
+tar -xzf "$out/$stem-source.tar.gz" -C "$tmp/source-extracted"
+python3 - "$tmp/source-extracted" "$source_sha" <<'PY'
+import hashlib, os, pathlib, stat, subprocess, sys
+root = pathlib.Path(sys.argv[1])
+entries = subprocess.check_output(["git", "ls-tree", "-rz", sys.argv[2]]).split(b"\0")
+expected = set()
+for entry in entries:
+    if not entry:
+        continue
+    metadata, name = entry.split(b"\t", 1)
+    mode, kind, oid = metadata.decode("ascii").split()
+    assert kind == "blob" and mode in ("100644", "100755"), metadata
+    path = os.fsdecode(name)
+    expected.add(path)
+    item = root / path
+    assert item.is_file() and not item.is_symlink(), path
+    blob = item.read_bytes()
+    actual = hashlib.sha1(b"blob " + str(len(blob)).encode() + b"\0" + blob).hexdigest()
+    assert actual == oid, path
+    assert bool(item.stat().st_mode & stat.S_IXUSR) == (mode == "100755"), path
+actual_paths = {p.relative_to(root).as_posix() for p in root.rglob("*") if p.is_file()}
+assert actual_paths == expected, (actual_paths - expected, expected - actual_paths)
+print(f"EXACT SOURCE ARCHIVE: {len(expected)} Git blobs and modes match")
+PY
 (
   cd "$out"
   sha256sum "$stem.tar.gz" > "$stem.tar.gz.sha256"
@@ -98,20 +127,26 @@ test -x "$relocated/gl-acceptance"
   ./gl-acceptance verify --bundle evidence/acceptance > "$tmp/relocated-verify.json"
 )
 check_full "$relocated/evidence/release-acceptance-manifest.json" "$tmp/relocated-verify.json"
-python3 - "$tmp" "$relocated" <<'PY'
+python3 - "$tmp" "$relocated" "$version" <<'PY'
 import json, sys
 from pathlib import Path
-root, installed = map(Path, sys.argv[1:])
+root, installed = map(Path, sys.argv[1:3])
 def load(name):
     return json.loads((root / name).read_text())
 assert load("doctor.json")["binary"] == "grid-logic"
+assert load("doctor.json")["version"] == sys.argv[3]
 assert load("solve.json")["status"] == "unique"
 assert load("proof.json")["accepted"]
 assert load("count.json")["status"] == "unique"
-demo = json.loads((installed / "evidence/demo/demo_summary.json").read_text())
+def payload(name):
+    envelope = json.loads((installed / "evidence/demo" / name).read_text())
+    assert envelope["schema_version"] == "grid-logic/v1"
+    assert len(envelope["sha256"]) == 64
+    return envelope["payload"]
+demo = payload("demo_summary.json")
 assert demo["solve_status"] == "unique" and demo["all_verdicts_accepted"]
 assert demo["checked_deductions_count"] >= 2
-spec = json.loads((installed / "evidence/demo/input_puzzle.json").read_text())
+spec = payload("input_puzzle.json")
 (root / "request.json").write_text(json.dumps({"spec": spec, "strategy": "auto", "limit": 2}))
 PY
 (
@@ -129,6 +164,7 @@ root = Path(sys.argv[1])
 def load(name):
     return json.loads((root / name).read_text())
 assert load("health.json")["service"] == "grid-logic-server"
+assert load("health.json")["version"] == load("doctor.json")["version"]
 assert len(load("presets.json")["presets"]) >= 6
 r = load("api-solve.json")
 assert r["status"] == "unique" and r["verifier_verdicts"]

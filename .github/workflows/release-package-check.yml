@@ -7,6 +7,11 @@ on:
       - ".github/workflows/release-package-check.yml"
       - "scripts/package-release.sh"
       - "web/browser/paste-import.browser.mjs"
+      - "Cargo.toml"
+      - "Cargo.lock"
+      - "web/package.json"
+      - "web/package-lock.json"
+      - "Makefile"
   push:
     branches: [main]
     paths:
@@ -14,6 +19,11 @@ on:
       - ".github/workflows/release-package-check.yml"
       - "scripts/package-release.sh"
       - "web/browser/paste-import.browser.mjs"
+      - "Cargo.toml"
+      - "Cargo.lock"
+      - "web/package.json"
+      - "web/package-lock.json"
+      - "Makefile"
 
 permissions:
   contents: read
