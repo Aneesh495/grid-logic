@@ -2,7 +2,8 @@
 
 use crate::builder::{generate_puzzle, GenerateConfig, GeneratedPuzzle};
 use crate::difficulty::DifficultyBand;
-use gl_core::{canonical_puzzle_digest, structural_puzzle_digest, hex_encode, ConnectivityPolicy, PuzzleSpec, SymmetryKind, VariantSet, SCHEMA_VERSION};
+use gl_core::canonical::structural_puzzle_digest;
+use gl_core::{canonical_puzzle_digest, hex_encode, ConnectivityPolicy, PuzzleSpec, SymmetryKind, VariantSet, SCHEMA_VERSION};
 use serde::{Deserialize, Serialize};
 use sha2::{Digest, Sha256};
 use std::collections::{BTreeMap, HashSet};
