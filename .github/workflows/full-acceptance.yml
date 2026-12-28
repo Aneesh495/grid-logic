@@ -71,6 +71,13 @@ jobs:
           assert diversity["records"] == 5415
           assert diversity["distinct_d4_symbols"] >= 5000, diversity
           print("DIVERSITY:", json.dumps(verified["corpus_diversity"], sort_keys=True))
+          coverage = verified["corpus_replay_by_slice"]
+          assert sum(c["oracle_replayed"] for c in coverage.values()) == verified["corpus_oracle_replayed"]
+          assert sum(c["structural_only"] for c in coverage.values()) == verified["corpus_structural_only"]
+          assert all(c["oracle_replayed"] + c["structural_only"] == verified["corpus_diversity"]["by_slice"][name]["records"]
+                     for name, c in coverage.items())
+          assert verified["corpus_oracle_replayed"] >= 5263, coverage
+          print("ORACLE COVERAGE:", json.dumps(coverage, sort_keys=True))
           assert len(verified["negative_controls"]) == 5
           assert all(item["rejected_as_expected"] for item in verified["negative_controls"])
           print(f"FULL CORPUS: {verified['corpus_certificates_verified']} retained certificates; "
