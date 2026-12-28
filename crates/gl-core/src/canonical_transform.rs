@@ -1,12 +1,11 @@
 //! Invertible puzzle-preserving geometric, band/stack, and symbol transformations.
 
-use crate::canonical::apply_d4_transform;
+use crate::canonical::{apply_d4_transform, canonical_puzzle_digest, structural_puzzle_digest};
 use crate::coords::{D4Transform, RegionLayout};
 use crate::rule_graph::RuleGraph;
 use crate::spec::{ArrowConstraint, KillerCage, PuzzleSpec, Thermometer};
 use crate::validator::validate_puzzle_spec;
 use serde::{Deserialize, Serialize};
-use sha2::{Digest, Sha256};
 
 /// Explicit cell and symbol permutation recording an invertible puzzle symmetry mapping.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
@@ -382,35 +381,11 @@ pub fn build_symbol_relabel_mapping(spec: &PuzzleSpec) -> Result<TransformMappin
     })
 }
 
-/// Canonical band-level structural digest invariant under within-band/stack ordering and D4 on square blocks.
+/// Historical API for the structural canonical key. This covers D4 and
+/// permitted symbol relabeling, not all within-band/stack permutations.
+/// A given-density band/stack signature is not a proof of isomorphism.
 pub fn canonical_band_stack_key(spec: &PuzzleSpec) -> String {
-    let mut best_hash = String::new();
-    let mut best_tuple: Option<(Vec<u16>, String)> = None;
-
-    for t in D4Transform::ALL {
-        let candidate = apply_d4_transform(spec, t);
-        let mapped = match build_symbol_relabel_mapping(&candidate) {
-            Ok(sym_map) => apply_transform_mapping(&candidate, &sym_map).unwrap_or(candidate),
-            Err(_) => candidate,
-        };
-        let bytes = serde_json::to_vec(&mapped.givens).unwrap_or_default();
-        let mut hasher = Sha256::new();
-        hasher.update(bytes);
-        hasher.update(mapped.content_hash().as_bytes());
-        let h = crate::spec::hex_encode(&hasher.finalize());
-        match &best_tuple {
-            None => best_tuple = Some((mapped.givens, h)),
-            Some((cur_givens, _)) if mapped.givens < *cur_givens => {
-                best_tuple = Some((mapped.givens, h));
-            }
-            _ => {}
-        }
-    }
-
-    if let Some((_, h)) = best_tuple {
-        best_hash = h;
-    }
-    best_hash
+    canonical_puzzle_digest(spec)
 }
 
 /// Result of auditing a transformation against structural invariants and rule graphs.
@@ -460,13 +435,13 @@ pub struct DihedralOrbitProfile {
 /// Computes the full dihedral orbit profile of `spec` across all 8 symmetries in D4.
 pub fn analyze_dihedral_orbits(spec: &PuzzleSpec) -> DihedralOrbitProfile {
     let mut hashes = Vec::with_capacity(8);
-    let orig_hash = spec.content_hash();
+    let orig_hash = structural_puzzle_digest(spec);
 
     for t in D4Transform::ALL {
         let mut trans = apply_d4_transform(spec, t);
         trans.killer_cages.sort_by(|a, b| a.cells.cmp(&b.cells));
         trans.thermometers.sort_by(|a, b| a.cells.cmp(&b.cells));
-        hashes.push((t, trans.content_hash()));
+        hashes.push((t, structural_puzzle_digest(&trans)));
     }
 
     let mut unique_hashes: Vec<String> = hashes.iter().map(|(_, h)| h.clone()).collect();

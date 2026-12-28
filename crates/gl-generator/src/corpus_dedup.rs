@@ -1,7 +1,7 @@
 //! Canonical isomorphism deduplication and diversity auditing for generated corpora.
 
 use crate::builder::{generate_puzzle, GenerateConfig, GeneratedPuzzle};
-use gl_core::{canonical_band_stack_key, canonical_puzzle_digest, PuzzleSpec};
+use gl_core::{canonical_puzzle_digest, PuzzleSpec};
 use serde::{Deserialize, Serialize};
 use std::collections::{BTreeMap, HashSet};
 
@@ -18,11 +18,10 @@ pub struct CorpusDiversityReport {
     pub variants_distribution: BTreeMap<String, usize>,
 }
 
-/// Incremental deduplicator tracking both strict content hashes and canonical isomorphism keys.
+/// Incremental registry of structural D4/permitted-symbol canonical keys.
 #[derive(Debug, Default)]
 pub struct CorpusDedupIndex {
     strict_digests: HashSet<String>,
-    band_stack_keys: HashSet<String>,
     accepted: usize,
     duplicates_rejected: usize,
 }
@@ -33,18 +32,14 @@ impl CorpusDedupIndex {
         Self::default()
     }
 
-    /// Returns `true` if `spec` is strictly novel modulo dihedral and band/stack canonicalization,
-    /// recording its signatures. Returns `false` if already seen.
+    /// Returns `true` if the puzzle is novel within its declared D4/symbol orbit.
+    /// Does not claim classification over arbitrary band/stack permutations.
     pub fn insert_if_novel(&mut self, spec: &PuzzleSpec) -> bool {
         let strict = canonical_puzzle_digest(spec);
-        let band_key = canonical_band_stack_key(spec);
-
-        if self.strict_digests.contains(&strict) || self.band_stack_keys.contains(&band_key) {
+        if !self.strict_digests.insert(strict) {
             self.duplicates_rejected += 1;
             return false;
         }
-        self.strict_digests.insert(strict);
-        self.band_stack_keys.insert(band_key);
         self.accepted += 1;
         true
     }
@@ -60,7 +55,7 @@ impl CorpusDedupIndex {
     }
 }
 
-/// Generates a requested number of mutually non-isomorphic verified puzzles under `config`
+/// Generates a requested number of verified puzzles distinct under the declared D4/symbol key
 /// using deterministic seed stepping until `count` unique items are collected or attempts hit cap.
 pub fn generate_deduplicated_batch(
     config: &GenerateConfig,
@@ -166,6 +161,19 @@ pub fn audit_batch_diversity(puzzles: &[GeneratedPuzzle]) -> CorpusDiversityRepo
 mod tests {
     use super::*;
     use gl_core::{apply_d4_transform, D4Transform, SymmetryKind, VariantSet};
+
+    #[test]
+    fn generator_registry_does_not_treat_provenance_as_a_new_puzzle() {
+        let cfg = GenerateConfig { seed: 73, block_rows: 2, block_cols: 2, ..Default::default() };
+        let first = generate_puzzle(&cfg).unwrap().spec;
+        let mut second = first.clone();
+        second.origin.as_mut().unwrap().seed = Some(9876);
+        let mut registry = CorpusDedupIndex::new();
+        assert_ne!(first.content_hash(), second.content_hash());
+        assert!(registry.insert_if_novel(&first));
+        assert!(!registry.insert_if_novel(&second));
+        assert_eq!(registry.accepted_count(), 1);
+    }
 
     #[test]
     fn dedup_index_detects_dihedral_isomorphs_and_audits_batch() {

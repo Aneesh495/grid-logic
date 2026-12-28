@@ -146,12 +146,66 @@ pub fn relabel_symbols_canonical(spec: &PuzzleSpec) -> (PuzzleSpec, Vec<u16>) {
     (out, forward)
 }
 
+/// Serialize only the structural puzzle identity. This is intentionally
+/// separate from PuzzleSpec::content_hash(), which binds exact provenance,
+/// constraint identifiers and proof witnesses. Never use this normalization
+/// to construct or verify a proof payload.
+pub(crate) fn structural_puzzle_encoding(spec: &PuzzleSpec) -> Vec<u8> {
+    let mut structure = spec.clone();
+    structure.id = None;
+    structure.origin = None;
+
+    // Jigsaw region numbers are labels, not constraints. Normalize in
+    // row-major first-occurrence order while preserving the partition.
+    if let RegionLayout::Jigsaw { regions, .. } = &mut structure.dims.layout {
+        let mut labels = std::collections::BTreeMap::<u16, u16>::new();
+        for region in regions {
+            let next = labels.len() as u16;
+            *region = *labels.entry(*region).or_insert(next);
+        }
+    }
+
+    // Constraint identifiers label explanations, not the mathematical rules.
+    // Preserve ordered thermometer and multi-digit arrow bulb coordinates.
+    for cage in &mut structure.killer_cages {
+        cage.id.clear();
+        cage.cells.sort_unstable();
+    }
+    structure.killer_cages.sort_by(|a, b| {
+        a.cells.cmp(&b.cells)
+            .then_with(|| a.target.cmp(&b.target))
+            .then_with(|| a.distinct.cmp(&b.distinct))
+    });
+    for thermometer in &mut structure.thermometers {
+        thermometer.id.clear();
+    }
+    structure.thermometers.sort_by(|a, b| a.cells.cmp(&b.cells));
+    for arrow in &mut structure.arrows {
+        arrow.id.clear();
+    }
+    structure.arrows.sort_by(|a, b| {
+        a.bulb_cells.cmp(&b.bulb_cells)
+            .then_with(|| a.shaft_cells.cmp(&b.shaft_cells))
+            .then_with(|| a.base_size_pill.cmp(&b.base_size_pill))
+    });
+    serde_json::to_vec(&structure).expect("PuzzleSpec has a serializable structure")
+}
+
+pub(crate) fn structural_puzzle_digest(spec: &PuzzleSpec) -> String {
+    let mut hasher = Sha256::new();
+    hasher.update(structural_puzzle_encoding(spec));
+    crate::spec::hex_encode(&hasher.finalize())
+}
+
 /// Computes a canonicalized puzzle representation across D4 transforms and symbol relabeling.
 ///
-/// When arithmetic constraints exist, symbol values are kept fixed and only geometric D4
-/// transformations and constraint list sorting are canonicalized.
+/// When arithmetic constraints exist, symbol values are kept fixed. Tied
+/// given vectors are broken by the complete normalized structural encoding,
+/// not by whichever geometric orientation was enumerated first. The returned
+/// puzzle still retains the original provenance and constraint identifiers.
 pub fn canonicalize_puzzle(spec: &PuzzleSpec) -> (PuzzleSpec, D4Transform, Vec<u16>) {
-    let mut best: Option<(Vec<u16>, PuzzleSpec, D4Transform, Vec<u16>)> = None;
+    type Key = (Vec<u16>, Vec<u8>);
+    let mut best: Option<(Key, PuzzleSpec, D4Transform, Vec<u16>)> = None;
 
     for t in D4Transform::ALL {
         let mut transformed = apply_d4_transform(spec, t);
@@ -164,7 +218,7 @@ pub fn canonicalize_puzzle(spec: &PuzzleSpec) -> (PuzzleSpec, D4Transform, Vec<u
         });
 
         let (relabeled, sym_map) = relabel_symbols_canonical(&transformed);
-        let key = relabeled.givens.clone();
+        let key = (relabeled.givens.clone(), structural_puzzle_encoding(&relabeled));
         match &best {
             None => best = Some((key, relabeled, t, sym_map)),
             Some((best_key, _, _, _)) if key < *best_key => {
@@ -178,11 +232,9 @@ pub fn canonicalize_puzzle(spec: &PuzzleSpec) -> (PuzzleSpec, D4Transform, Vec<u
     (canon, transform, map)
 }
 
-/// Returns a deterministic SHA-256 digest of the canonicalized puzzle form.
+/// Mathematical identity for the declared D4/symbol orbit; provenance and
+/// cosmetic labels are deliberately excluded. This is not a proof hash.
 pub fn canonical_puzzle_digest(spec: &PuzzleSpec) -> String {
     let (canon, _, _) = canonicalize_puzzle(spec);
-    let bytes = serde_json::to_vec(&canon).unwrap_or_default();
-    let mut hasher = Sha256::new();
-    hasher.update(bytes);
-    crate::spec::hex_encode(&hasher.finalize())
+    structural_puzzle_digest(&canon)
 }
