@@ -59,7 +59,10 @@ pub fn run_acceptance(
         passed: cc_summary.agreed,
         failed: cc_summary.disagreed,
         elapsed_ms: g2_t.elapsed().as_millis() as u64,
-        status: if cc_summary.disagreed == 0 && cc_summary.total_completed == cc_summary.total_attempted {
+        status: if cc_summary.disagreed == 0
+            && cc_summary.total_completed == cc_summary.total_attempted
+            && cc_summary.agreed == cc_summary.total_attempted
+        {
             "passed"
         } else {
             "failed"
@@ -420,6 +423,7 @@ fn run_crosscheck_gate(
         }
     });
 
+    let completed_boards = partial_results.len();
     let mut agreed = 0usize;
     let mut disagreed = 0usize;
     let mut unresolved = 0usize;
@@ -485,10 +489,10 @@ fn run_crosscheck_gate(
 
     let summary = CrossCheckSummary {
         total_attempted: count + large_checks.len(),
-        total_completed: count + large_checks.len(),
+        total_completed: completed_boards + large_checks.len(),
         agreed,
         disagreed,
-        unresolved_or_cancelled: unresolved + 1,
+        unresolved_or_cancelled: unresolved + usize::from(r36_cancel.status == SolveStatus::Cancelled),
         elapsed_ms: t0.elapsed().as_millis() as u64,
         by_category,
         large_and_cancellation_checks: large_checks,
