@@ -80,12 +80,49 @@ pub fn verify_evidence_bundle(
 
     // 2. Check gate rollups honestly report zero failures and complete denominators
     for g in &manifest.gates {
-        if g.failed > 0 || g.status != "passed" || g.completed < g.attempted {
+        if g.failed > 0 || g.status != "passed" || g.completed != g.attempted || g.passed != g.completed {
             errors.push(format!(
                 "gate '{}' not cleanly passed (status={}, passed={}/{}, failed={})",
                 g.gate_id, g.status, g.passed, g.attempted, g.failed
             ));
         }
+    }
+
+
+    // Corroborate observed cross-check denominators instead of trusting a green rollup.
+    // This checks the retained aggregate evidence, not a fresh execution of all boards.
+    let crosscheck: CrossCheckSummary =
+        read_verified_json(&bundle_dir.join("crosscheck_summary.json"))
+            .map_err(|e| e.to_string())?;
+    let categories_total = crosscheck.by_category.values().try_fold(0usize, |sum, n| sum.checked_add(*n));
+    let reported_completed = categories_total.and_then(|n| n.checked_add(crosscheck.large_and_cancellation_checks.len()));
+    if reported_completed != Some(crosscheck.total_completed)
+        || crosscheck.total_completed != crosscheck.total_attempted
+        || crosscheck.agreed.checked_add(crosscheck.disagreed) != Some(crosscheck.total_completed)
+        || crosscheck.disagreed != 0
+        || crosscheck.unresolved_or_cancelled > crosscheck.total_completed
+    {
+        errors.push("cross-check completed/category/status denominators are inconsistent".into());
+    }
+    let crosscheck_gates: Vec<_> = manifest.gates.iter()
+        .filter(|gate| gate.gate_id == "crosscheck_10k_and_large_cancel").collect();
+    if crosscheck_gates.len() != 1
+        || crosscheck_gates[0].attempted != crosscheck.total_attempted
+        || crosscheck_gates[0].completed != crosscheck.total_completed
+        || crosscheck_gates[0].passed != crosscheck.agreed
+        || crosscheck_gates[0].failed != crosscheck.disagreed
+    {
+        errors.push("cross-check summary differs from acceptance rollup".into());
+    }
+    let large = &crosscheck.large_and_cancellation_checks;
+    if large.len() != 2
+        || !large.iter().any(|row| row.label == "large_25x25_existence"
+            && row.size == 25 && row.status == SolveStatus::Unique)
+        || !large.iter().any(|row| row.label == "extended_36x36_cancellation"
+            && row.size == 36 && row.status == SolveStatus::Cancelled)
+        || crosscheck.unresolved_or_cancelled == 0
+    {
+        errors.push("cross-check large-grid/cancellation outcomes are missing or inconsistent".into());
     }
 
     // 3. Independently replay Holdout certificates and oracle verification
