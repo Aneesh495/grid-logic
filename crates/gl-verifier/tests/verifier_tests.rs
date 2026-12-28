@@ -316,3 +316,38 @@ fn independent_oracle_supports_the_full_extended_64_symbol_alphabet() {
     assert!(result.exhaustive);
     assert_eq!(result.solutions, vec![witness]);
 }
+
+#[test]
+fn independent_house_supports_exhaust_anti_knight_and_impossible_units() {
+    let mut classic = PuzzleSpec::new_classic(GridDims::rectangular(2, 2));
+    classic.givens[4] = 3;
+    classic.givens[8] = 2;
+    classic.ensure_id();
+    let reduced = TinyOracleSolver::solve(&classic, 25, &[], 181).unwrap();
+    assert!(reduced.exhaustive, "hidden single must close the complete 24-witness search, nodes={}", reduced.nodes_visited);
+    assert_eq!(reduced.solutions.len(), 24);
+    let mut knight = PuzzleSpec::new_classic(GridDims::rectangular(2, 2));
+    knight.variants.anti_knight = true;
+    knight.ensure_id();
+    let reduced = TinyOracleSolver::solve(&knight, 25, &[], 257).unwrap();
+    assert!(reduced.exhaustive, "anti-knight peers must constrain support without becoming houses, nodes={}", reduced.nodes_visited);
+    assert_eq!(reduced.solutions.len(), 24);
+    let distinct: std::collections::HashSet<_> = reduced.solutions.iter().collect();
+    assert_eq!(distinct.len(), 24);
+    knight.variants.diagonal = true;
+    knight.ensure_id();
+    let impossible = TinyOracleSolver::solve(&knight, 2, &[], 5).unwrap();
+    assert!(impossible.exhaustive && impossible.solutions.is_empty());
+    let mut diagonal = PuzzleSpec::new_classic(GridDims::rectangular(2, 2));
+    diagonal.variants.diagonal = true;
+    diagonal.ensure_id();
+    let diagonal_result = TinyOracleSolver::solve(&diagonal, 49, &[], 1000).unwrap();
+    assert!(diagonal_result.exhaustive);
+    assert_eq!(diagonal_result.solutions.len(), 48);
+    let no_place = parse_compact_grid(
+        "12345.... .....9... ........9 ......... ......... ......... ......... ......... ........."
+            .replace(' ', "").as_str(), GridDims::classic_9x9()).unwrap();
+    let impossible = TinyOracleSolver::solve(&no_place, 2, &[], 1).unwrap();
+    assert!(impossible.exhaustive && impossible.solutions.is_empty());
+    assert_eq!(impossible.nodes_visited, 1);
+}
