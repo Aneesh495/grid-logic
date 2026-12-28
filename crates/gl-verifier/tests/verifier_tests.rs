@@ -261,3 +261,39 @@ fn holdout_evidence_distinguishes_exhaustion_structure_and_existence() {
     assert_eq!(missing.evidence, HoldoutEvidence::Rejected);
     assert!(!missing.certificate_accepted);
 }
+
+
+#[test]
+fn dense_large_uniqueness_is_independently_replayed_with_a_bounded_budget() {
+    for block in [5usize, 6] {
+        let n = block * block;
+        let mut spec = PuzzleSpec::new_classic(GridDims::rectangular(block, block));
+        if n > 25 {
+            spec.profile = ProfileConfig::extended();
+        }
+        for r in 0..n {
+            for c in 0..n {
+                spec.givens[r * n + c] = ((r * block + r / block + c) % n + 1) as u16;
+            }
+        }
+        // Known single completion; removing one clue in each row still
+        // leaves the missing symbol forced by its row.
+        for r in 0..n {
+            spec.givens[r * n + r] = 0;
+        }
+        spec.ensure_id();
+        let solved = SolverEngine::solve_and_prove_uniqueness(
+            &spec, SolverStrategy::CpTrail, SolverBudget::default(), CancellationToken::new(),
+        );
+        assert_eq!(solved.status, SolveStatus::Unique);
+        let cert = solved.certificates.iter().find_map(|c| match c {
+            TypedCertificate::Uniqueness(u) => Some(u),
+            _ => None,
+        }).expect("retained uniqueness proof");
+        let verdict = CertificateVerifier::verify_uniqueness(&spec, cert, 100_000);
+        assert!(verdict.accepted, "{n}: {:?}", verdict.errors);
+        assert!(verdict.checked_oracle_replay, "{n}: dense large proof must be independently exhausted");
+        let zero_budget = CertificateVerifier::verify_uniqueness(&spec, cert, 0);
+        assert!(zero_budget.accepted && !zero_budget.checked_oracle_replay);
+    }
+}
