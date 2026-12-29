@@ -1,0 +1,48 @@
+name: Deploy GitHub Pages
+on:
+  push:
+    branches: [main]
+  pull_request:
+    branches: [main]
+  workflow_dispatch:
+permissions:
+  contents: read
+concurrency:
+  group: pages-${{ github.ref }}
+  cancel-in-progress: true
+jobs:
+  build:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '24'
+      - name: Build and verify public browser demo
+        run: |
+          npm ci --prefix web --ignore-scripts --no-audit --no-fund
+          npm --prefix web test -- --run
+          npm --prefix web run build -- --base ./
+          mkdir _site
+          cp -R web/dist/. _site/
+          sed -i 's|<div id="root"></div>|<aside style="padding:.5rem 1rem;background:#eef2ff;color:#27336a;font:14px system-ui">Browser preview: offline puzzle presets, play, solver and tutor. Native verifier, OCR and server-only operations require the local installation.</aside><div id="root"></div>|' _site/index.html
+      - run: test -s _site/index.html
+      - uses: actions/upload-pages-artifact@v3
+        with:
+          path: _site
+  deploy:
+    if: github.event_name != 'pull_request' && github.ref == 'refs/heads/main'
+    needs: build
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      pages: write
+      id-token: write
+    environment:
+      name: github-pages
+      url: ${{ steps.deployment.outputs.page_url }}
+    steps:
+      - name: Deploy
+        id: deployment
+        uses: actions/deploy-pages@v4
