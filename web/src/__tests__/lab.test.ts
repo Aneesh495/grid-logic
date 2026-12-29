@@ -145,3 +145,42 @@ describe("Branching history and puzzle codecs", () => {
     expect(solveClientPuzzle(broken).status).toBe("invalid_spec");
   });
 });
+
+describe("Thermometer player feedback", () => {
+  it("honors filled endpoints and detects contradictions across unfilled cells", () => {
+    const spec = createEmptySpec(3, 3);
+    spec.thermometers = [{ id: "t", cells: [0, 1, 2] }];
+    const grid = [...spec.givens];
+    grid[0] = 4; grid[2] = 7;
+    expect(computePencilMarks(spec, grid)[1]).toEqual([5, 6]);
+    grid[0] = 5; grid[2] = 6;
+    expect(findGridConflicts(spec, grid)).toContainEqual(expect.objectContaining({
+      code: "thermometer_violation", cell_indices: [0, 2], constraint_id: "t",
+    }));
+  });
+
+  it("matches literal strict sequences for every partial 4x4 thermometer", () => {
+    const spec = createEmptySpec(2, 2);
+    const cells = [0, 5, 10];
+    spec.thermometers = [{ id: "t", cells }];
+    const sequences: number[][] = [];
+    for (let a = 1; a <= 4; a++) for (let b = a + 1; b <= 4; b++)
+      for (let c = b + 1; c <= 4; c++) sequences.push([a,b,c]);
+    for (let a = 0; a <= 4; a++) for (let b = 0; b <= 4; b++)
+      for (let c = 0; c <= 4; c++) {
+        const chosen = [a,b,c];
+        const grid = [...spec.givens];
+        cells.forEach((cell, i) => { grid[cell] = chosen[i]; });
+        const feasible = sequences.filter(row => chosen.every((v,i) => !v || v === row[i]));
+        const conflicts = findGridConflicts(spec, grid).filter(d => d.code === "thermometer_violation");
+        expect(conflicts.length > 0, chosen.join(",")).toBe(feasible.length === 0);
+        if (feasible.length) {
+          const notes = computePencilMarks(spec, grid);
+          cells.forEach((cell,i) => {
+            if (!chosen[i]) expect(notes[cell], chosen.join(",")).toEqual(
+              [...new Set(feasible.map(row => row[i]))].sort((a,b) => a-b));
+          });
+        }
+      }
+  });
+});

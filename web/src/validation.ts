@@ -54,15 +54,22 @@ export function computePencilMarks(spec: PuzzleSpec, grid: number[]): number[][]
     notes[idx] = allowed;
   }
 
-  // Enforce static thermometer position bounds
+  // A filled thermometer cell constrains every later and earlier cell by
+  // its distance along the strict sequence, even across unfilled gaps.
+  // The two passes also retain the static 1..size endpoint bounds.
   for (const thermo of spec.thermometers) {
-    const len = thermo.cells.length;
-    for (let pos = 0; pos < len; pos++) {
+    let lower = 0;
+    for (const cell of thermo.cells) {
+      const value = grid[cell] ?? 0;
+      lower = Math.max(lower + 1, value);
+      if (value <= 0) notes[cell] = notes[cell].filter((s) => s >= lower);
+    }
+    let upper = size + 1;
+    for (let pos = thermo.cells.length - 1; pos >= 0; pos--) {
       const cell = thermo.cells[pos];
-      if ((grid[cell] ?? 0) > 0) continue;
-      const minAllowed = pos + 1;
-      const maxAllowed = size - (len - 1 - pos);
-      notes[cell] = notes[cell].filter((s) => s >= minAllowed && s <= maxAllowed);
+      const value = grid[cell] ?? 0;
+      upper = Math.min(upper - 1, value > 0 ? value : size);
+      if (value <= 0) notes[cell] = notes[cell].filter((s) => s <= upper);
     }
   }
 
@@ -108,16 +115,31 @@ export function findGridConflicts(spec: PuzzleSpec, grid: number[]): ValidationD
   }
 
   for (const thermo of spec.thermometers) {
-    for (let i = 0; i + 1 < thermo.cells.length; i++) {
+    for (let i = 0; i < thermo.cells.length; i++) {
       const a = thermo.cells[i];
-      const b = thermo.cells[i + 1];
-      if ((grid[a] ?? 0) > 0 && (grid[b] ?? 0) > 0 && grid[a] >= grid[b]) {
+      const value = grid[a] ?? 0;
+      if (value <= 0) continue;
+      const lower = i + 1;
+      const upper = size - (thermo.cells.length - 1 - i);
+      if (value < lower || value > upper) {
         diags.push({
           code: "thermometer_violation",
-          message: `Thermometer ${thermo.id} violates strict increase (${grid[a]} >= ${grid[b]})`,
-          cell_indices: [a, b],
+          message: `Thermometer ${thermo.id} position ${i + 1} requires ${lower}–${upper}, not ${value}`,
+          cell_indices: [a],
           constraint_id: thermo.id,
         });
+      }
+      for (let j = i + 1; j < thermo.cells.length; j++) {
+        const b = thermo.cells[j];
+        const later = grid[b] ?? 0;
+        if (later > 0 && later - value < j - i) {
+          diags.push({
+            code: "thermometer_violation",
+            message: `Thermometer ${thermo.id} requires at least ${j - i} increase between ${value} and ${later}`,
+            cell_indices: [a, b],
+            constraint_id: thermo.id,
+          });
+        }
       }
     }
   }
