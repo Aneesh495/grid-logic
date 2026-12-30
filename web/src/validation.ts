@@ -164,10 +164,27 @@ export function findGridConflicts(spec: PuzzleSpec, grid: number[]): ValidationD
         seen.add(v);
       }
     }
-    if (sum > cage.target || (filled === cage.cells.length && sum !== cage.target)) {
+    // Bound every unfilled cell by the smallest/largest remaining digits.
+    // This is necessary, not sufficient, because row/column restrictions
+    // may further narrow the cage. Never mark a merely possible sum invalid.
+    const remaining = cage.cells.length - filled;
+    let minRemaining = remaining;
+    let maxRemaining = remaining * size;
+    let impossible = false;
+    if (cage.distinct) {
+      const available = Array.from({ length: size }, (_, i) => i + 1)
+        .filter(digit => !seen.has(digit));
+      impossible = remaining > available.length;
+      if (!impossible) {
+        minRemaining = available.slice(0, remaining).reduce((a, b) => a + b, 0);
+        maxRemaining = remaining === 0 ? 0 :
+          available.slice(-remaining).reduce((a, b) => a + b, 0);
+      }
+    }
+    if (impossible || sum + minRemaining > cage.target || sum + maxRemaining < cage.target) {
       diags.push({
         code: "killer_sum_mismatch",
-        message: `Killer cage ${cage.id} sum ${sum} incompatible with target ${cage.target}`,
+        message: `Killer cage ${cage.id} cannot reach target ${cage.target} from filled sum ${sum}`,
         cell_indices: [...cage.cells],
         constraint_id: cage.id,
       });

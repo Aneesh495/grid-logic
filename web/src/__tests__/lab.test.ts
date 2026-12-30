@@ -184,3 +184,56 @@ describe("Thermometer player feedback", () => {
       }
   });
 });
+
+describe("Killer cage partial sum feasibility", () => {
+  it("flags impossible partial cages before every cell is filled", () => {
+    const spec = createEmptySpec(2, 2);
+    spec.variants.killer = true;
+    const cells = [0, 6, 9];
+    const grid = [...spec.givens];
+    for (const [distinct, target, first, impossible] of [
+      [true, 5, 4, true], [true, 9, 1, true], [true, 6, 1, false],
+      [false, 5, 4, true], [false, 11, 1, true], [false, 5, 1, false],
+    ] as const) {
+      spec.killer_cages = [{ id: "K", cells, target, distinct }];
+      grid[0] = first;
+      const mismatch = findGridConflicts(spec, grid).filter(d => d.code === "killer_sum_mismatch");
+      expect(mismatch.length > 0).toBe(impossible);
+      if (impossible) expect(mismatch[0].cell_indices).toEqual(cells);
+    }
+    spec.killer_cages = [{id: "K", cells, target: 6, distinct: true}];
+    grid[0] = 1; grid[6] = 2; grid[9] = 3;
+    expect(findGridConflicts(spec, grid).filter(d => d.code === "killer_sum_mismatch")).toHaveLength(0);
+    grid[9] = 4;
+    expect(findGridConflicts(spec, grid).filter(d => d.code === "killer_sum_mismatch")).toHaveLength(1);
+  });
+});
+
+it("partial killer bounds never reject an independently attainable cage sum", () => {
+  const spec = createEmptySpec(2, 2);
+  spec.variants.killer = true;
+  const cells = [0, 6, 9];
+  for (const distinct of [false, true]) {
+    for (let a = 0; a <= 4; a++) for (let b = 0; b <= 4; b++) {
+      const fixed = [a, b].filter(v => v > 0);
+      if (distinct && new Set(fixed).size !== fixed.length) continue;
+      const grid = [...spec.givens];
+      grid[cells[0]] = a; grid[cells[1]] = b;
+      // Literal completion enumeration, independent of the interval bounds.
+      const sums = new Set<number>();
+      for (let x = 1; x <= 4; x++) for (let y = 1; y <= 4; y++) for (let z = 1; z <= 4; z++) {
+        const values = [x, y, z];
+        if ((a && x !== a) || (b && y !== b) ||
+            (distinct && new Set(values).size !== 3)) continue;
+        sums.add(x + y + z);
+      }
+      const minimum = Math.min(...sums), maximum = Math.max(...sums);
+      for (let target = 1; target <= 12; target++) {
+        spec.killer_cages = [{id: "K", cells, target, distinct}];
+        const flagged = findGridConflicts(spec, grid).some(d => d.code === "killer_sum_mismatch");
+        if (sums.has(target)) expect(flagged).toBe(false);
+        if (target < minimum || target > maximum) expect(flagged).toBe(true);
+      }
+    }
+  }
+});
