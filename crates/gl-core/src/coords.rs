@@ -1,7 +1,7 @@
 //! Canonical coordinate contract, grid layouts, connectivity policies, and symmetry maps.
 
 use serde::{Deserialize, Serialize};
-use std::collections::VecDeque;
+use std::collections::{HashSet, VecDeque};
 
 /// Maximum grid side length in the standard supported profile.
 pub const STANDARD_MAX_SIZE: usize = 25;
@@ -271,10 +271,45 @@ impl GridDims {
     }
 }
 
+// For large jigsaw grids, one region usually contains N cells in an
+// N*N board. Avoid initializing two board-sized membership vectors for
+// each small region. Dense inputs retain the existing contiguous path.
+fn use_sparse_membership(total: usize, members: usize) -> bool {
+    total >= 4096 && members <= total / 64
+}
+
+fn sparse_region_connected(dims: &GridDims, cells: &[usize], policy: ConnectivityPolicy) -> bool {
+    let total = dims.cell_count();
+    let mut remaining = HashSet::with_capacity(cells.len());
+    for &cell in cells {
+        if cell >= total || !remaining.insert(cell) {
+            return false;
+        }
+    }
+    if policy == ConnectivityPolicy::Unconstrained || cells.len() <= 1 {
+        return true;
+    }
+    let diagonal = policy == ConnectivityPolicy::Diagonal8;
+    let mut queue = VecDeque::from([cells[0]]);
+    remaining.remove(&cells[0]);
+    while let Some(current) = queue.pop_front() {
+        for next in dims.adjacent_cells(current, diagonal) {
+            // Removing on enqueue is both membership and visited tracking.
+            if remaining.remove(&next) {
+                queue.push_back(next);
+            }
+        }
+    }
+    remaining.is_empty()
+}
+
 /// Checks whether a list of cell indices forms a single connected component under `policy`.
 pub fn is_region_connected(dims: &GridDims, cells: &[usize], policy: ConnectivityPolicy) -> bool {
     let diagonal = policy == ConnectivityPolicy::Diagonal8;
     let total = dims.cell_count();
+    if use_sparse_membership(total, cells.len()) {
+        return sparse_region_connected(dims, cells, policy);
+    }
     let mut membership = vec![false; total];
     for &c in cells {
         if c >= total || membership[c] {
@@ -417,4 +452,79 @@ mod region_membership_tests {
         assert!(is_region_connected(&dims, &[0, 4, 8], ConnectivityPolicy::Diagonal8));
         assert!(!is_region_connected(&dims, &[0, 4, 8], ConnectivityPolicy::Orthogonal4));
     }
+    // Literal board-sized membership oracle retained independently of the
+    // production adaptive choice. Compare each policy and rejection case.
+    fn literal_region(dims: &GridDims, cells: &[usize], policy: ConnectivityPolicy) -> bool {
+        let total = dims.cell_count();
+        let mut member = vec![false; total];
+        for &cell in cells {
+            if cell >= total || member[cell] {
+                return false;
+            }
+            member[cell] = true;
+        }
+        if policy == ConnectivityPolicy::Unconstrained || cells.len() <= 1 {
+            return true;
+        }
+        let mut seen = vec![false; total];
+        let mut queue = VecDeque::from([cells[0]]);
+        seen[cells[0]] = true;
+        let mut count = 0;
+        while let Some(cell) = queue.pop_front() {
+            count += 1;
+            for neighbor in dims.adjacent_cells(cell, policy == ConnectivityPolicy::Diagonal8) {
+                if member[neighbor] && !seen[neighbor] {
+                    seen[neighbor] = true;
+                    queue.push_back(neighbor);
+                }
+            }
+        }
+        count == cells.len()
+    }
+
+    #[test]
+    fn adaptive_region_membership_matches_literal_large_board_oracle() {
+        let policies = [
+            ConnectivityPolicy::Orthogonal4,
+            ConnectivityPolicy::Diagonal8,
+            ConnectivityPolicy::Unconstrained,
+        ];
+        let mut checked = 0;
+        let mut state = 0x94dfe8u32;
+        for size in [16usize, 64, 128, 256] {
+            let dims = GridDims::rectangular(1, size);
+            let total = dims.cell_count();
+            let mut examples = vec![
+                vec![],
+                vec![total - 1],
+                vec![0, 0],
+                vec![0, total],
+                vec![0, total - 1],
+                (0..size).collect(),
+                (0..size).map(|i| i * (size + 1)).collect(),
+                (0..total).collect(),
+            ];
+            for _ in 0..40 {
+                let cells = (0..size)
+                    .map(|_| {
+                        state = state.wrapping_mul(1664525).wrapping_add(1013904223);
+                        state as usize % total
+                    })
+                    .collect();
+                examples.push(cells);
+            }
+            for cells in &examples {
+                for policy in policies {
+                    let expected = literal_region(&dims, cells, policy);
+                    assert_eq!(is_region_connected(&dims, cells, policy), expected);
+                    checked += 1;
+                }
+            }
+            assert_eq!(use_sparse_membership(total, size), size >= 64);
+            assert!(!use_sparse_membership(total, total));
+        }
+        assert_eq!(checked, 576);
+        println!("adaptive region membership: {checked} literal geometry comparisons; 256-member large region uses input-sized membership, not two 65,536-slot vectors");
+    }
+
 }
